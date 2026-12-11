@@ -1,0 +1,17 @@
+.env
+.airflow_secrets.env
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+data/
+logs/
+backups/
+test_artifacts/
+research/
+*.log
+*.tmp
+*.zip
+*.sql
+.git/
+.vscode/

@@ -1,0 +1,9 @@
+# Runtime dependencies installed permanently in the custom Airflow image.
+# Versions match the working local project environment and support Python 3.13.
+cohere==7.3.2
+yt-dlp==2026.11.23
+youtube-transcript-api==1.2.5
+psycopg2-binary==2.9.11
+beautifulsoup4==4.15.0
+lxml==6.0.2
+imageio-ffmpeg==0.8.2
