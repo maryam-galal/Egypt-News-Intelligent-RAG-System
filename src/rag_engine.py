@@ -61,6 +61,8 @@ from src.arabic_query import (
     arabic_morphological_variants,
     classify_news_domain,
     detect_and_convert_english_keyboard_arabic,
+    detect_channel_or_publisher,
+    detect_resource_intent,
     is_broad_domain_request,
     is_event_description_question,
     is_gold_price_question,
@@ -146,7 +148,8 @@ RAG_SYSTEM_PROMPT = """أنت المساعد الذكي الرسمي لمنصة 
 9. لا تفسّر التصريحات ولا تستنتج مواقف أو نتائج غير مذكورة صراحةً. انقل الواقعة أو التصريح كما ورد، وتجنب عبارات الاستنتاج مثل «مما يشير إلى» و«وهذا يعني» و«أي أن».
 10. كل ما ورد في مقطع يوتيوب هو كلام متحدث أو قناة، وليس حقيقة مستقلة. انسب أي رأي أو توصيف إلى المتحدث أو القناة صراحةً («قال المتحدث في فيديو ...»)، ولا تستخدم صيغًا توكيدية مثل «تم توضيح» أو «أثبت الفيديو».
 11. لا تدمج أرقامًا أو تقارير متعارضة من مصادر أو تواريخ مختلفة في رقم واحد أو جملة واحدة دون توضيح؛ اعرض كل رقم وتقرير منفصلًا مع ذكر مصدره وتاريخ نشره بدقة.
-12. ميّز دائمًا بين تاريخ نشر الفيديو أو المقال وتاريخ الحدث المذكور بداخله؛ لا تقدّم حدثًا قديمًا نوقش في فيديو نُشر حديثًا على أنه خبر عاجل أو تطور حديث."""
+12. ميّز دائمًا بين تاريخ نشر الفيديو أو المقال وتاريخ الحدث المذكور بداخله؛ لا تقدّم حدثًا قديمًا نوقش في فيديو نُشر حديثًا على أنه خبر عاجل أو تطور حديث.
+13. لا تعمّم اتجاهًا قوميًا أو اقتصاديًا عامًا (مثل «تحسن الاقتصاد المصري») استنادًا إلى خبر شركة واحدة أو مصنع واحد؛ إذا غطّت المصادر جوانب جزئية فقط فوضّح ذلك صراحةً، واحرص على تلخيص المصادر المتعددة المتاحة مع توثيق كل مصدر برقمه [N]."""
 
 
 # Role-sensitive reporting is answered from source sentences directly. This prevents
@@ -864,6 +867,12 @@ _QUESTION_STOPWORDS = {
     "واحد", "اثنين", "ثلاث", "ثلاثه", "اربع", "اربعه", "خمس", "خمسه", "ست", "سته", "سبع", "سبعه", "عشر", "عشره",
     "تريند", "التريند", "ترند", "الترند", "تريندات", "التريندات", "ترندات", "الترندات", "رائج", "الرائج", "شائع", "الشائع", "متداول", "المتداول", "ضجة", "الضجة",
     "جارية", "جاريه", "الجارية", "الجاريه", "جاري", "الجاري", "حالية", "حاليه", "الحالية", "الحاليه", "حالي", "الحالي", "قائمة", "قائمه", "القائمة", "القائمه",
+    "the", "a", "an", "of", "in", "on", "for", "and", "to", "is", "are", "was", "were",
+    "what", "who", "when", "where", "why", "how", "did", "does", "do", "about", "with",
+    "from", "by", "at", "as", "that", "this",
+    "summarize", "summarise", "summary", "tell", "give", "show", "list", "please",
+    "latest", "recent", "news", "update", "updates", "report", "reports", "article",
+    "articles", "headline", "headlines", "story", "stories",
 }
 
 _ARABIC_WEEKDAYS: dict[str, int] = {
@@ -1238,7 +1247,7 @@ def _detect_source_from_text(norm_q: str) -> str | None:
     for src in _KNOWN_SOURCES:
         if _normalize_arabic_for_match(src) in norm_q:
             return src
-    return None
+    return detect_channel_or_publisher(norm_q)
 
 
 def _detect_topic_stem(norm_q: str) -> tuple[str | None, str | None]:
@@ -2841,6 +2850,12 @@ _GENERIC_QUERY_MODIFIERS = {
     "أخيرة", "أخيره", "الأخيرة", "الأخيره", "اخيرة", "اخيره", "الاخيرة", "الاخيره",
     "مقبلة", "مقبله", "المقبلة", "المقبله", "مقبل", "المقبل",
     "قادمة", "قادمه", "القادمة", "القادمه", "قادم", "القادم",
+    "اعرف", "عامل", "عامله", "عاملة", "تسير", "يسير", "متعلقه", "متعلق",
+    "بتواجه", "تواجه", "يواجه", "اللي", "فتره", "اخيره", "أخيرة",
+    "دورلي", "هاتلي", "ابحث", "بتشرح", "تشرح", "يشرح",
+    "مصريين", "المصريين",
+    "explaining", "explain", "videos", "video", "newspaper", "find",
+    "situation", "situations", "problems", "issues", "challenges",
 }
 
 
@@ -5855,6 +5870,16 @@ _DOMAIN_OVERVIEW_GROUPS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
             ("دواء", "الدواء", "أدوية", "ادوية", "علاج", "لقاح", "أمراض", "أطفال", "اطفال", "مناعة"),
         ),
     ),
+    "education": (
+        (
+            "التعليم الأساسي والمدارس",
+            ("وزارة التربية والتعليم", "التربية والتعليم", "مدارس", "مدرسة", "ثانوية", "الثانوية العامة", "مناهج", "امتحانات", "طلاب", "معلمين"),
+        ),
+        (
+            "التعليم العالي والجامعات",
+            ("التعليم العالي", "جامعات", "جامعة", "تنسيق", "كليات", "بحث علمي", "دراسات عليا"),
+        ),
+    ),
     "sports": (
         (
             "كرة القدم",
@@ -5871,6 +5896,7 @@ _DOMAIN_OVERVIEW_ADJECTIVES = {
     "economy": "الاقتصادي",
     "society": "الاجتماعي",
     "health": "الصحي",
+    "education": "التعليمي",
     "sports": "الرياضي",
 }
 
@@ -8380,14 +8406,18 @@ def _execute_answer_question_with_rag_unchecked(
     ):
         return _traced(_fetch_high_impact_highlights(target_date=target_date, limit=effective_k))
 
-    # Track when the user explicitly asks about YouTube/videos in the current turn
-    # so YouTube evidence is ordered prominently, while ALWAYS keeping dual-source
-    # (newspaper + YouTube) archive retrieval and on-demand discovery enabled.
+    # Detect explicit resource intent (video vs. article) from the user's question
+    # when the caller did not force a specific source_types filter.
     raw_norm_q = _normalize_arabic_for_match(raw_question)
-    explicit_video_ask = bool(
-        re.search(r"(?:فيديو(?:هات)?|يوتيوب|مقطع|مقاطع)", raw_norm_q)
-    ) and not bool(
-        re.search(r"(?:صحف|صحيفه|صحيفة|جرائد|جريده|جريدة|مقال(?:ات)?)", raw_norm_q)
+    req_source_type, _media_subintent, _req_channel = detect_resource_intent(raw_question)
+    if source_types is None:
+        if req_source_type == "video":
+            source_types = ("youtube",)
+        elif req_source_type == "article":
+            source_types = ("newspaper",)
+    explicit_video_ask = (req_source_type == "video") or (
+        bool(re.search(r"(?:فيديو(?:هات)?|يوتيوب|مقطع|مقاطع)", raw_norm_q))
+        and not bool(re.search(r"(?:صحف|صحيفه|صحيفة|جرائد|جريده|جريدة|مقال(?:ات)?)", raw_norm_q))
     )
 
     # 3. Comparison count question between two governorates
@@ -8513,6 +8543,9 @@ def _execute_answer_question_with_rag_unchecked(
         top_k_req = max(top_k_req, 14)
     if sports_biography_q:
         top_k_req = max(top_k_req, 20)
+    # Retrieve a wider candidate pool so post-retrieval relevance/diversity
+    # filtering can still yield at least 5 distinct relevant sources when available.
+    top_k_req = max(top_k_req, 10)
 
     # Recent topic questions start narrow and expand only when the retrieved
     # evidence is insufficient. An explicit date, period, or source window
@@ -8737,13 +8770,20 @@ def _execute_answer_question_with_rag_unchecked(
         if broad_domain_q or broad_high_impact_q:
             # A broad overview or high-impact news digest asks for top developments
             # in a sector or time window, not for a literal phrasing verb/modifier.
-            # Independently validate every candidate against the target domain and
-            # scope so cross-category/foreign noise cannot pass as usable evidence.
-            scoped_rows = (
-                [row for row in rows if _item_matches_domain(row, domain)]
-                if (broad_domain_q and domain)
-                else rows
+            # Independently validate every candidate against the target domain,
+            # historical/contemporary fit, macro-vs-micro scope, and geography.
+            from src.rag_evidence_assessment import (
+                _is_historical_mismatch,
+                _is_micro_company_for_macro_question,
+                normalize_text as _ea_norm,
             )
+            q_ea_norm = _ea_norm(core_question)
+            scoped_rows = [
+                row for row in rows
+                if (not (broad_domain_q and domain) or _item_matches_domain(row, domain))
+                and not _is_historical_mismatch(row, q_ea_norm)
+                and not _is_micro_company_for_macro_question(row, q_ea_norm)
+            ]
             retrieval_trace["stage_counts"]["domain_filter"] = len(scoped_rows)
             value = assess_evidence(
                 "أخبار",
@@ -8926,6 +8966,8 @@ def _execute_answer_question_with_rag_unchecked(
 
     if broad_domain_q and domain and not discovery_approved:
         overview_rows = retrieved
+        if source_types == ("youtube",):
+            overview_rows = [r for r in overview_rows if r.get("source_type") == "youtube"]
         today_missing_for_domain = False
         overview_window_label = (
             date_window.label_ar if date_window.is_bounded else ""
@@ -8944,6 +8986,8 @@ def _execute_answer_question_with_rag_unchecked(
             date_from = date_window.date_from.isoformat() if date_window.date_from else None
             date_to = date_window.date_to.isoformat() if date_window.date_to else None
             overview_rows = _retrieve_pass()
+            if source_types == ("youtube",):
+                overview_rows = [r for r in overview_rows if r.get("source_type") == "youtube"]
             date_window = saved_window
             target_date = saved_target
             date_from = saved_from
@@ -8951,15 +8995,19 @@ def _execute_answer_question_with_rag_unchecked(
             if overview_rows:
                 today_missing_for_domain = True
 
-        overview = _build_domain_overview_answer(
-            overview_rows,
-            domain,
-            timeframe_days=(
-                7 if today_missing_for_domain else (routed.timeframe_days or 7)
-            ),
-            window_label=overview_window_label,
-            date_from=date_from if not today_missing_for_domain else None,
-            date_to=date_to if not today_missing_for_domain else None,
+        overview = (
+            _build_domain_overview_answer(
+                overview_rows,
+                domain,
+                timeframe_days=(
+                    7 if today_missing_for_domain else (routed.timeframe_days or 7)
+                ),
+                window_label=overview_window_label,
+                date_from=date_from if not today_missing_for_domain else None,
+                date_to=date_to if not today_missing_for_domain else None,
+            )
+            if overview_rows
+            else None
         )
         if overview is not None:
             if today_missing_for_domain:
@@ -9493,6 +9541,28 @@ def _execute_answer_question_with_rag_unchecked(
                 return _traced(archived_gold_result)
 
         if not retrieved:
+            if _followup_used and re.search(
+                r"(?:القضيه\s+التي|الموضوع\s+الذي|تلك\s+القضيه|هذا\s+الموضوع)",
+                raw_norm_q,
+            ):
+                prior_subject = re.sub(
+                    r"^(?:و|ف)?(?:من|مين)\s+(?:هو|هي)\s+",
+                    "",
+                    str((history or [{}])[-1].get("content") or "").strip(" ؟?!"),
+                ).strip()
+                clarification = (
+                    f"أي قضية أو موضوع تقصده تحديدًا بخصوص «{prior_subject}»؟ "
+                    "لم يُذكر اسم قضية محددة في السؤال السابق ولا تتوفر في المصادر المتاحة تغطية تربطه بقضية بعينها."
+                    if prior_subject
+                    else "أي قضية أو موضوع تقصده تحديدًا؟ يرجى تحديد اسم القضية حتى أتمكن من البحث بدقة."
+                )
+                return _traced({
+                    "answer": clarification,
+                    "sources": [],
+                    "cited_indices": [],
+                    "chunks_used": 0,
+                    "clarification_required": True,
+                })
             trace_log(
                 trace_id,
                 "no_answer",

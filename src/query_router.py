@@ -198,6 +198,9 @@ class RoutedQuery:
     chitchat_reply: str | None = None
     domain: str | None = None
     broad_domain: bool = False
+    requested_source_type: str = "any"
+    media_subintent: str = "general"
+    channel_or_publisher: str | None = None
     confidence_source: str = "fast_path"  # 'fast_path' | 'llm' | 'fallback'
 
 
@@ -354,7 +357,7 @@ def _strip_governorates_and_dates(text: str) -> str:
 _ANAPHORIC_FOLLOWUP_RE = re.compile(
     r"(?:^|\s)(?:و|ف|ب|ل)?("
     r"سعر|اسعار|أسعار|اخبار|أخبار|تطورات|تفاصيل|نتائج|موقف|مواعيد|اسباب|أسباب|علاج|مصير|قرار|وضع|اوضاع|أوضاع|احوال|أحوال"
-    r"|حالت|نتيجت|قيمت|قصت|ازمت|أزمت|قضيت|نسبت|حقيقت|نهايت|تغطيت|مبارات|بطولت"
+    r"|حالت|نتيجت|قيمت|قصت|ازمت|أزمت|قضيت|نسبت|حقيقت|نهايت|تغطيت|مبارات|بطولت|علاقت"
     r")(?:ه|ها|هم)(?:$|\s)"
 )
 _FEMININE_CONSTRUCT_TO_NOUN = {
@@ -371,6 +374,7 @@ _FEMININE_CONSTRUCT_TO_NOUN = {
     "تغطيت": "تغطية",
     "مبارات": "مباراة",
     "بطولت": "بطولة",
+    "علاقت": "علاقة",
 }
 
 
@@ -479,7 +483,14 @@ def is_conversational_followup(query: str, history: list[dict[str, str]] | None)
     tokens = tokenize_query(norm_q)
     if _is_correction_followup(converted, history):
         return True
-    if not tokens or len(tokens) > 7:
+    has_explicit_anaphora = bool(
+        _ANAPHORIC_FOLLOWUP_RE.search(norm_q)
+        or re.search(
+            r"(?:^|\s)(?:بعد\s+ذلك|بعدها|علاقته|علاقتها|علاقتهم|في\s+هذا\s+الامر|القضيه\s+التي|الموضوع\s+الذي)(?:$|\s)",
+            norm_q,
+        )
+    )
+    if not tokens or (len(tokens) > 7 and not (has_explicit_anaphora and len(tokens) <= 12)):
         return False
     if _BARE_PRESIDENT_QUESTION_RE.fullmatch(norm_q.strip()):
         return False
@@ -538,8 +549,8 @@ def is_conversational_followup(query: str, history: list[dict[str, str]] | None)
     ]
     if not non_date and any(t in _FOLLOWUP_DATE_ONLY_WORDS for t in stripped_words):
         return True
-    # 4. Short pronominal / anaphoric / detail follow-up ("ليه؟", "متى؟", "ماذا عن اسعاره اليوم", "ماذا عن حالته اليوم؟")
-    if _ANAPHORIC_FOLLOWUP_RE.search(norm_q) and len(tokens) <= 6:
+    # 4. Short pronominal / anaphoric / detail follow-up ("ليه؟", "متى؟", "ماذا عن اسعاره اليوم", "ماذا عن حالته اليوم؟", "وما علاقته بالقضية التي تحدثت عنها الأخبار؟")
+    if _ANAPHORIC_FOLLOWUP_RE.search(norm_q) and len(tokens) <= 12:
         return True
     # 5. Definite-article anaphoric or elliptical continuation follow-up
     # ("وما أسباب الحادث؟", "وهل هناك تحقيقات من النيابة؟")
@@ -695,6 +706,11 @@ def resolve_conversational_followup(
         topic_match = re.search(r"(?:عن|حول|بشأن|بشان)\s+(.+)$", prev_clean)
         prev_subject = topic_match.group(1).strip(" ؟?!،,") if topic_match else prev_clean
         prev_subject = re.sub(
+            r"^(?:و|ف)?(?:من|مين)\s+(?:هو|هي)\s+",
+            "",
+            prev_subject,
+        ).strip(" ؟?!،,")
+        prev_subject = re.sub(
             r"\b(?:اليوم|النهارده|النهاردة|امس|أمس|امبارح|إمبارح|انبارح|يوتيوب|على يوتيوب|علي يوتيوب|فيديو|فيديوهات)\b",
             " ",
             prev_subject,
@@ -706,7 +722,7 @@ def resolve_conversational_followup(
             raw_aspect = anaphoric_match.group(1)
             aspect = _FEMININE_CONSTRUCT_TO_NOUN.get(raw_aspect, raw_aspect)
             remainder = converted.strip(" ؟?!")
-            remainder = re.sub(r"^(?:و?ماذا\s+عن|و?ما\s+عن|و?ايه\s+عن|و?إيه\s+عن|طب\s*و?|طيب\s*و?)\s*", "", remainder).strip()
+            remainder = re.sub(r"^(?:و?ماذا\s+عن|و?ما\s+عن|و?ايه\s+عن|و?إيه\s+عن|و?ما|طب\s*و?|طيب\s*و?)\s*", "", remainder).strip()
             remainder = _ANAPHORIC_FOLLOWUP_RE.sub(" ", remainder)
             remainder = re.sub(r"\s+", " ", remainder).strip(" ؟?!،,")
             norm_aspect = _normalize_arabic_for_match(aspect)
@@ -858,6 +874,7 @@ def route_query_fast_path(
     # only the domain.
     domain = classify_news_domain(query)
     broad_domain = is_broad_domain_request(query)
+    understanding = understand_query(query)
     if domain and broad_domain:
         latest_days, latest_target = _extract_timeframe_days_and_date(norm_q)
         temporal = _resolve_temporal_filter(query)
@@ -865,6 +882,7 @@ def route_query_fast_path(
             intent="news_search",
             original_query=query,
             category=DOMAIN_CATEGORY.get(domain),
+            source_name=understanding.channel_or_publisher,
             timeframe_days=latest_days or 7,
             target_date=latest_target or str(temporal["target_date"] or "") or None,
             date_from=str(temporal["date_from"] or "") or None,
@@ -872,13 +890,15 @@ def route_query_fast_path(
             date_basis=str(temporal["date_basis"]),
             domain=domain,
             broad_domain=True,
+            requested_source_type=understanding.requested_source_type,
+            media_subintent=understanding.media_subintent,
+            channel_or_publisher=understanding.channel_or_publisher,
             confidence_source="fast_path",
         )
 
     # 1b. Broad latest-news requests are a first-class deterministic intent.
     # They are answered from recent indexed newspaper rows, without YouTube
     # discovery or an LLM router call.
-    understanding = understand_query(query)
     if understanding.intent == "latest_news":
         latest_days, latest_target = _extract_timeframe_days_and_date(norm_q)
         temporal = _resolve_temporal_filter(query)
@@ -918,7 +938,7 @@ def route_query_fast_path(
     # 3. Extract Category & Topics
     category = _detect_category_from_text(norm_q)
     topic_label, topic_stem = _detect_topic_stem(norm_q)
-    source_name = _detect_source_from_text(norm_q)
+    source_name = _detect_source_from_text(norm_q) or understanding.channel_or_publisher
 
     # 4. Extract Timeframes
     timeframe_days, target_date = _extract_timeframe_days_and_date(norm_q)
@@ -1016,6 +1036,9 @@ def route_query_fast_path(
             # "دعم الطلاب ذوي الإعاقة" containing "دعم") must not be narrowed to
             # an unrelated sector such as economy.
             domain=domain if broad_domain else None,
+            requested_source_type=understanding.requested_source_type,
+            media_subintent=understanding.media_subintent,
+            channel_or_publisher=understanding.channel_or_publisher,
             confidence_source="fast_path",
         )
 
@@ -1035,6 +1058,9 @@ def route_query_fast_path(
             timeframe_days=timeframe_days,
             target_date=target_date,
             date_from=date_from, date_to=date_to, date_basis=date_basis,
+            requested_source_type=understanding.requested_source_type,
+            media_subintent=understanding.media_subintent,
+            channel_or_publisher=understanding.channel_or_publisher,
             confidence_source="fast_path",
         )
 
@@ -1055,6 +1081,9 @@ def route_query_fast_path(
             timeframe_days=timeframe_days,
             target_date=target_date,
             date_from=date_from, date_to=date_to, date_basis=date_basis,
+            requested_source_type=understanding.requested_source_type,
+            media_subintent=understanding.media_subintent,
+            channel_or_publisher=understanding.channel_or_publisher,
             confidence_source="fast_path",
         )
 
