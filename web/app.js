@@ -388,16 +388,13 @@ function refreshMapTheme() {
 
 function applyTheme(theme, persist = true) {
   const normalized = theme === "light" ? "light" : "dark";
+  const isLight = normalized === "light";
   document.documentElement.dataset.theme = normalized;
   const button = document.getElementById("btn-toggle-theme");
   if (button) {
-    const nextIsLight = normalized === "dark";
-    button.setAttribute("aria-pressed", nextIsLight ? "true" : "false");
-    const label = button.querySelector(".theme-label");
-    const icon = button.querySelector(".theme-icon");
-    if (label) label.textContent = nextIsLight ? "الوضع الفاتح" : "الوضع الداكن";
-    if (icon) icon.textContent = nextIsLight ? "☀" : "☾";
-    button.title = nextIsLight ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن";
+    button.setAttribute("aria-pressed", isLight ? "true" : "false");
+    button.setAttribute("aria-label", isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح");
+    button.title = isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح";
   }
   if (persist) {
     try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch (_error) { /* storage may be blocked */ }
@@ -1621,6 +1618,15 @@ function switchWorkspaceTab(targetId) {
   document.querySelectorAll(".wpanel").forEach((p) => {
     p.classList.toggle("active", p.id === targetId);
   });
+  const activeTab = document.querySelector(`.wtab[data-target="${targetId}"]`);
+  const nav = activeTab ? activeTab.closest(".workspace-nav") : null;
+  if (activeTab && nav && nav.scrollWidth > nav.clientWidth) {
+    activeTab.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }
 }
 
 // --- Telegram public channels ------------------------------------------------
@@ -3511,6 +3517,10 @@ async function handleRagQuestion(questionText) {
   document.querySelectorAll("[data-jump-tab]").forEach((link) => {
     link.addEventListener("click", (event) => {
       switchWorkspaceTab(link.dataset.jumpTab);
+      if (link.dataset.jumpTab === "tab-telegram") {
+        initTelegramWorkspace();
+        return;
+      }
       if (link.dataset.jumpTab !== "tab-youtube") return;
       event.preventDefault();
       const scrollToPanel = () => {
