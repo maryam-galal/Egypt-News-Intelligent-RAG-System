@@ -16,14 +16,6 @@
 </div>
 
 ---
-
-> **Phase 1 · local-first reference implementation.** The system runs against a
-> PostgreSQL archive and a local Ollama-compatible model. It is not a hosted
-> service and has not been hardened for production traffic.
-
-نظام استرجاع وتوليد عربي مبني على الأدلة، يجمع الأخبار المصرية من الصحف
-المصرية وقنوات تليجرام العامة ونصوص يوتيوب، ولا يجيب إلا مما يثبته الأرشيف.
-
 ## Overview
 
 **Egypt News Radar** turns a stream of Egyptian news into a queryable,
@@ -48,24 +40,6 @@ archive cannot support the question.
 | Storage | PostgreSQL database `egypt_news_gold` |
 | Orchestration | Direct Python runners by default; optional Airflow DAGs and Docker Compose |
 | Verification | 697 standard-library tests passed with 16 skipped in the reference run; seven Node frontend suites; local browser/API checks |
-
-### Why this is not "just another RAG demo"
-
-1. **Evidence gates the answer.** Retrieval relevance and answer-grade support
-   are separate checks. An item is usable only after quality, geographic,
-   temporal, and coverage validation; the answer cites only usable items.
-2. **Egypt relevance is a scope rule, not a keyword.** A passing mention of
-   Cairo, an Egyptian publisher name, or the word "مصر" is not enough. See
-   [docs/PROJECT_EXPLANATION.md](docs/PROJECT_EXPLANATION.md).
-3. **Recurring high-risk facts use deterministic contracts.** Identity,
-   weather-forecast, fuel-price, and gold-price questions have explicit
-   evidence rules so the model cannot invent numbers, people, or "today" facts.
-4. **External discovery is consent-gated and bounded.** YouTube discovery runs
-   only when archive evidence is insufficient, only after explicit approval, and
-   always ends with a mandatory second retrieval before answering.
-5. **The pipeline is additive and local-first.** The Gold loader never runs
-   `DELETE`, `TRUNCATE`, or `DROP`; credentials stay in `.env`; paid Cohere
-   transcription is off unless explicitly enabled.
 
 ## Features
 
@@ -551,24 +525,3 @@ notes.
 | [docs/unified_document_architecture.md](docs/unified_document_architecture.md) | Shared document/provenance model |
 | [PROJECT_TECHNICAL_DOCUMENTATION.md](PROJECT_TECHNICAL_DOCUMENTATION.md) | Dated technical inspection snapshot |
 | [RAG_PROJECT_EXPLANATION.md](RAG_PROJECT_EXPLANATION.md) | Long-form project and RAG explanation |
-
-## Contributing
-
-Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-
-- Keep code consistent with the existing `src/`, `api/`, `tests/`, `scripts/`,
-  and `docs/` structure.
-- Add or update standard-library `unittest` coverage for behavior changes.
-- Never commit secrets, session files, database backups, or paid-service keys.
-- Preserve the answer contract: evidence-grounded Arabic, supporting citations,
-  source dates, YouTube timestamps, and explicit uncertainty.
-- Do not run paid API calls or destructive database operations without explicit
-  approval.
-
-## Project status
-
-Phase 1 is a working local reference implementation: multi-source ingestion,
-Gold analysis, hybrid RAG with evidence assessment, deterministic contracts,
-consent-gated YouTube discovery, an Arabic RTL dashboard, and a documented API
-are in place. The next step is production hardening — deployment, observability,
-live-service validation, and operational runbooks — not a rewrite.
