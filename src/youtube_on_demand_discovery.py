@@ -22,7 +22,13 @@ from psycopg2.extras import RealDictCursor
 
 from src.date_window import historical_event_anchor
 from src.db_loader import get_db_config
-from src.arabic_query import classify_news_domain, is_gold_price_question
+from src.arabic_query import (
+    classify_news_domain,
+    detect_channel_or_publisher,
+    detect_resource_intent,
+    is_gold_price_question,
+    strip_conversational_framing,
+)
 from src.llm_analyzer import EGYPT_GOVERNORATES
 from src.location_reference import institutional_governorates
 from src.public_transcript_pipeline import (
@@ -399,7 +405,13 @@ def build_discovery_query_plan(
             add("آخر أخبار السياسة في مصر", "politics_egypt")
             add("أخبار الحكومة المصرية", "politics_government")
     elif domain == "society":
-        if location:
+        if any(kw in normalized for kw in ("تعليم", "مدارس", "مدرسه", "جامعات", "جامعه", "education")):
+            if location:
+                add(f"أخبار التعليم في {location}", "education_governorate")
+            else:
+                add("أخبار التعليم في مصر", "education_egypt")
+                add("مشاكل وقضايا التعليم المصري", "education_issues")
+        elif location:
             add(f"أخبار المجتمع في {location}", "society_governorate")
         else:
             add("أخبار المجتمع المصري", "society_egypt")
@@ -412,7 +424,26 @@ def build_discovery_query_plan(
         add(f"أخبار {location} اليوم", "location_news_today")
         add(f"أخبار محافظة {location}", "location_news_variant")
 
+    _, media_subintent, channel = detect_resource_intent(question)
+    if channel and topic:
+        add(f"{channel} {topic}", "channel_topic")
+    elif channel and domain:
+        domain_ar = {
+            "economy": "الاقتصاد المصري",
+            "health": "الصحة في مصر",
+            "education": "التعليم في مصر",
+            "politics": "السياسة المصرية",
+            "sports": "الرياضة المصرية",
+            "society": "المجتمع المصري",
+        }.get(domain, "")
+        if domain_ar:
+            add(f"{channel} {domain_ar}", "channel_domain")
+
     if topic:
+        if media_subintent == "explanation":
+            add(f"شرح {topic}", "topic_explanation")
+        elif media_subintent == "interview":
+            add(f"لقاء {topic}", "topic_interview")
         if location:
             add(f"آخر أخبار {topic} في {location}", "topic_location")
             add(f"{topic} {location}", "topic_location_exact")
@@ -423,7 +454,8 @@ def build_discovery_query_plan(
             add(f"{topic} آخر الأخبار", "topic_latest")
 
     if not plan and raw_question:
-        add(raw_question, "original_question")
+        clean_fallback = strip_conversational_framing(raw_question) or raw_question
+        add(clean_fallback, "original_question")
 
     return _finalize_query_plan(plan, max_queries=max_queries)
 
@@ -859,6 +891,8 @@ def rank_candidates(
 
     normalized_question = normalize_text(question)
     gold_question = is_gold_price_question(question)
+    requested_channel = detect_channel_or_publisher(question)
+    requested_channel_norm = normalize_text(requested_channel) if requested_channel else ""
     for index, candidate in enumerate(candidates):
         coverage = term_coverage(candidate.text, terms)
         lexical = coverage.overall
@@ -920,6 +954,12 @@ def rank_candidates(
         )
         if clickbait_risk >= 0.25 and candidate.reliability_score < 0.65:
             candidate.final_score *= max(0.35, 1.0 - 0.5 * clickbait_risk)
+        if requested_channel_norm:
+            cand_channel_norm = normalize_text(candidate.channel_title)
+            if requested_channel_norm in cand_channel_norm or requested_channel_norm in normalize_text(candidate.title):
+                candidate.final_score += 0.25
+            elif cand_channel_norm:
+                candidate.final_score *= 0.65
         candidate.final_score = round(candidate.final_score, 4)
 
     return sorted(

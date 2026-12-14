@@ -373,6 +373,11 @@ FILLER_BASES = {
     "حول", "بشان", "لي", "اللي", "تي", "التي", "ذي", "الذي", "ذين", "الذين",
     "دلوقتي", "دلوقت", "بقي", "كمان", "ايضا", "عاجل", "عاجله",
     "يحدث", "بيحدث", "حصل", "بيحصل", "جديد",
+    # Conversational framing verbs/adjectives that express user intent rather than subject.
+    "اعرف", "ممكن", "تقولي", "قولي", "حدثني", "كلمني", "عرفني", "اخبرني",
+    "عامل", "عامله", "تسير", "يسير", "متعلقه", "متعلق", "بتواجه", "تواجه", "يواجه",
+    "دورلي", "دور", "ابحث", "هاتلي", "اشوف", "بتشرح", "تشرح", "يشرح",
+    "فتره", "اخيره", "مؤخرا",
 }
 
 BARE_FRAGMENTS = {
@@ -414,10 +419,11 @@ NEWS_DOMAIN_KEYWORDS: dict[str, tuple[str, ...]] = {
         "اسكان", "تموين", "دعم", "رسوم", "ضرائب", "جمارك",
     ),
     "society": (
-        "مجتمع", "اجتماعي", "اجتماعيه", "اجتماعيا", "تعليم",
+        "مجتمع", "اجتماعي", "اجتماعيه", "اجتماعيا", "تعليم", "تعليمي", "تعليميه",
         "معيشه", "مواطن", "مواطنين", "تضامن", "معاش", "اسره", "مراه",
-        "طفل", "اطفال", "هجره", "سكان", "خدمات", "مدارس",
-        "جامعات", "اسعار الخدمات", "شارع مصري", "الشارع المصري", "نبض الشارع", "راي عام",
+        "طفل", "اطفال", "هجره", "سكان", "خدمات", "مدارس", "مدرسه",
+        "جامعات", "جامعه", "ثانويه", "مناهج", "امتحان", "امتحانات",
+        "اسعار الخدمات", "شارع مصري", "الشارع المصري", "نبض الشارع", "راي عام",
     ),
     "health": (
         "صحه", "صحي", "صحيه", "مستشفي", "مستشفيات", "رعايه صحيه",
@@ -435,6 +441,7 @@ DOMAIN_CATEGORY: dict[str, str] = {
     "economy": "اقتصاد",
     "society": "مجتمع",
     "health": "صحة",
+    "education": "تعليم",
     "sports": "رياضة",
 }
 
@@ -443,16 +450,19 @@ DOMAIN_LABELS_AR: dict[str, str] = {
     "economy": "الاقتصادية",
     "society": "الاجتماعية",
     "health": "الصحية",
+    "education": "التعليمية",
     "sports": "الرياضية",
 }
 
 _DOMAIN_STOPWORDS = {
-    "مصر", "مصريه", "مصري", "يوم", "نهارده", "ان", "حاليا",
+    "مصر", "مصريه", "مصري", "مصريين", "مواطن", "مواطنين", "يوم", "نهارده", "ان", "حاليا",
     "اخبار", "احوال", "اوضاع", "مستجدات", "تطورات", "ملخص", "موجز",
-    "وضع", "عن", "في", "من", "علي", "الي", "هو", "هي",
+    "وضع", "حاله", "حال", "عن", "في", "من", "علي", "الي", "هو", "هي",
     "ماذا", "ما", "ايه", "طب", "طيب", "بس", "كمان", "ايضا",
     "نفس", "نفسه", "نفسها", "قطاع", "القطاع",
     "بلاد", "بلد", "للبلاد",
+    "مشاكل", "مشكله", "قضايا", "قضيه", "تحديات", "تحدي", "ابرز", "اهم", "اخر",
+    "فتره", "اخيره", "مؤخرا",
 }
 
 # Words that name a whole sector rather than a concrete subject. They are a
@@ -471,13 +481,155 @@ _GENERIC_DOMAIN_BASES = frozenset({
 })
 
 
-def classify_news_domain(text: str) -> str | None:
-    """Return ``politics``/``economy``/``society``/``sports`` when clear.
+_ENGLISH_DOMAIN_CUES: dict[str, tuple[str, ...]] = {
+    "economy": ("economy", "economic", "inflation", "currency", "exchange rate", "market", "gold price", "fuel price"),
+    "health": ("health", "healthcare", "hospital", "hospitals", "medical", "medicine", "doctor"),
+    "politics": ("politics", "political", "government", "cabinet", "parliament", "president", "minister"),
+    "sports": ("sports", "football", "match", "league", "ahly", "zamalek", "coach", "player"),
+    "society": ("society", "social", "pension", "pensions", "living", "housing", "education", "school", "schools", "university", "universities"),
+}
 
-    The classifier is deterministic and based on normalized Arabic stems. It
-    returns the domain with the strongest keyword overlap, so a question that
-    mentions both "الاقتصاد" and "الرياضة" is not silently forced into the
-    first dictionary entry.
+_ENGLISH_TO_ARABIC_SUBJECT_MAP: tuple[tuple[str, str], ...] = (
+    ("economic situation", "الوضع الاقتصادي"),
+    ("economy", "الاقتصاد"),
+    ("economic", "الاقتصادي"),
+    ("healthcare", "الصحة"),
+    ("health", "الصحة"),
+    ("education", "التعليم"),
+    ("politics", "السياسة"),
+    ("political", "السياسي"),
+    ("sports", "الرياضة"),
+    ("egypt", "مصر"),
+    ("egyptian", "المصري"),
+    ("gaza", "غزة"),
+    ("fuel", "الوقود"),
+    ("gold", "الذهب"),
+    ("weather", "الطقس"),
+)
+
+_CHANNEL_AND_PUBLISHER_ALIASES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("إكسترا نيوز", ("اكسترا نيوز", "extra news", "extranews")),
+    ("القاهرة الإخبارية", ("القاهره الاخباريه", "cairo news", "alqahera news")),
+    ("العربية", ("العربيه", "alarabiya", "al arabiya")),
+    ("الجزيرة", ("الجزيره", "aljazeera", "al jazeera")),
+    ("صدى البلد", ("صدي البلد", "sada elbalad", "elbalad")),
+    ("اليوم السابع", ("اليوم السابع", "youm7")),
+    ("المصري اليوم", ("المصري اليوم", "almasry alyoum")),
+    ("الشروق", ("الشروق", "shorouk")),
+    ("مصراوي", ("مصراوي", "masrawy")),
+    ("القاهرة 24", ("القاهره 24", "cairo 24", "cairo24")),
+    ("الوطن", ("الوطن", "elwatan")),
+    ("الأهرام", ("الاهرام", "ahram")),
+    ("سكاي نيوز عربية", ("سكاي نيوز", "sky news")),
+    ("بي بي سي", ("بي بي سي", "bbc")),
+    ("أون", ("قناه اون", "on tv", "ontv")),
+    ("دي إم سي", ("دي ام سي", "dmc")),
+    ("سي بي سي", ("سي بي سي", "cbc")),
+    ("إم بي سي مصر", ("ام بي سي مصر", "mbc masr")),
+)
+
+
+def detect_channel_or_publisher(text: str) -> str | None:
+    """Return canonical channel or newspaper name if explicitly requested."""
+    norm = normalize_query_text(text)
+    if not norm:
+        return None
+    for canonical, aliases in _CHANNEL_AND_PUBLISHER_ALIASES:
+        for alias in aliases:
+            if alias in norm:
+                return canonical
+    return None
+
+
+def detect_resource_intent(text: str) -> tuple[str, str, str | None]:
+    """Detect requested media resource type, sub-intent, and source/channel constraint.
+
+    Returns ``(requested_source_type, media_subintent, channel_or_publisher)``
+    where ``requested_source_type`` is ``'video'``, ``'article'``, or ``'any'``.
+    """
+    norm = normalize_query_text(text)
+    channel = detect_channel_or_publisher(text)
+    if not norm:
+        return "any", "general", channel
+
+    has_video = bool(
+        re.search(
+            r"(?:فيديو(?:هات)?|يوتيوب|مقطع|مقاطع|لقاء(?:ات)?|مقابل(?:ه|ات)|وثائقي(?:ات)?|"
+            r"بث\s+مباشر|تقرير\s+مصور|تقارير\s+مصوره|videos?\b|youtube\b|interviews?\b|documentar(?:y|ies)\b)",
+            norm,
+        )
+    )
+    has_article = bool(
+        re.search(
+            r"(?:مقال(?:ات)?|صحف|صحيفه|جرائد|جريده|تقارير\s+صحفيه|تقرير\s+صحفي|تغطيه\s+صحفيه|"
+            r"articles?\b|newspapers?\b|newspaper\s+reports?\b|press\s+reports?\b)",
+            norm,
+        )
+    )
+
+    if has_video and not has_article:
+        requested = "video"
+    elif has_article and not has_video:
+        requested = "article"
+    else:
+        requested = "any"
+
+    if re.search(r"(?:بتشرح|تشرح|يشرح|شرح|تفسير|explain(?:ing|s)?\b)", norm):
+        subintent = "explanation"
+    elif re.search(r"(?:لقاء(?:ات)?|مقابل(?:ه|ات)|حوار(?:ات)?|interviews?\b)", norm):
+        subintent = "interview"
+    elif re.search(r"(?:تصريح(?:ات)?|بيان(?:ات)?|statements?\b)", norm):
+        subintent = "statement"
+    elif re.search(r"(?:تقرير|تقارير|وثائقي(?:ات)?|reports?\b|documentar(?:y|ies)\b)", norm):
+        subintent = "report"
+    else:
+        subintent = "general"
+
+    return requested, subintent, channel
+
+
+def strip_conversational_framing(text: str) -> str:
+    """Remove conversational request/media framing while preserving subject entities."""
+    cleaned = normalize_query_text(text)
+    if not cleaned:
+        return ""
+    cleaned = re.sub(
+        r"\b(?:find|show me|tell me about|give me|search for|looking for|videos? explaining|videos? about|"
+        r"newspaper reports? about|articles? about|reports? about|latest|recent|what is|how is)\b",
+        " ",
+        cleaned,
+    )
+    # Strip Arabic conversational & media request prefixes/phrases with word boundaries.
+    cleaned = re.sub(
+        r"(?<![\w\u0600-\u06FF])(?:"
+        r"عايز اعرف|عايزه اعرف|عاوز اعرف|عاوزه اعرف|محتاج اعرف|اريد ان اعرف|ممكن تقولي|ممكن اعرف|حدثني عن|كلمني عن|"
+        r"هاتلي|دورلي علي|دورلي على|ابحث عن|عايز اشوف|عاوز اشوف|عايزه|عاوزه|عايز|عاوز|ممكن|"
+        r"فيديوهات بتشرح|فيديوهات عن|مقاطع فيديو عن|ابرز فيديوهات|تقارير اخباريه عن|تقارير صحفيه عن|مقالات عن|"
+        r"عامل ايه|عامله ايه|في الفتره الاخيره|اللي بتواجه|التي تواجه|المتعلقه ب|كيف تسير|كيف هو|ما وضع|ما ابرز|ما اهم|ايه اهم"
+        r")(?![\w\u0600-\u06FF])",
+        " ",
+        cleaned,
+    )
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _english_to_arabic_hint(text: str) -> str:
+    norm = normalize_query_text(text)
+    if not re.search(r"[a-z]", norm):
+        return norm
+    mapped = norm
+    for eng, ar in _ENGLISH_TO_ARABIC_SUBJECT_MAP:
+        mapped = re.sub(rf"\b{re.escape(eng)}\b", ar, mapped)
+    return re.sub(r"\s+", " ", mapped).strip()
+
+
+def classify_news_domain(text: str) -> str | None:
+    """Return ``politics``/``economy``/``society``/``health``/``education``/``sports`` when clear.
+
+    The classifier is deterministic and based on normalized Arabic stems (and
+    English domain cues). It returns the domain with the strongest keyword
+    overlap, so a question that mentions both "الاقتصاد" and "الرياضة" is not
+    silently forced into the first dictionary entry.
     """
     normalized = normalize_query_text(text)
     if not normalized:
@@ -488,6 +640,9 @@ def classify_news_domain(text: str) -> str | None:
         score = 0
         for keyword in keywords:
             if keyword in normalized:
+                score += 1
+        for eng_kw in _ENGLISH_DOMAIN_CUES.get(domain, ()):
+            if re.search(rf"\b{re.escape(eng_kw)}\b", normalized):
                 score += 1
         if score > best_score:
             best_domain = domain
@@ -510,6 +665,12 @@ def is_broad_domain_request(text: str) -> bool:
         return False
     if not classify_news_domain(normalized):
         return False
+    framed = strip_conversational_framing(normalized)
+    if re.search(r"[a-z]", framed):
+        framed = _english_to_arabic_hint(framed)
+    if not framed:
+        return True
+    framed = re.sub(r"\b(?:the|a|an|in|of|about|for|on|to|s|situation|status|egypt|egyptian)\b", " ", framed).strip()
     def _content_base(token: str) -> str:
         base = base_token(token)
         if not base or base.isdigit():
@@ -526,7 +687,7 @@ def is_broad_domain_request(text: str) -> bool:
 
     content = [
         value
-        for token in tokenize_query(normalized)
+        for token in tokenize_query(framed)
         if (value := _content_base(token))
     ]
     if not content:
@@ -1016,9 +1177,76 @@ def ambiguous_topic(text: str) -> str:
     return meaningful[0] if meaningful else ""
 
 
+_DOMAIN_SEARCH_FORMULATIONS: dict[str, tuple[str, ...]] = {
+    "economy": (
+        "الوضع الاقتصادي في مصر",
+        "أخبار الاقتصاد المصري والتضخم وسعر الصرف",
+        "قرارات البنك المركزي والاستثمار في مصر",
+    ),
+    "health": (
+        "أخبار الصحة والمستشفيات في مصر",
+        "وزارة الصحة المصرية والتحديات الصحية",
+    ),
+    "education": (
+        "أخبار التعليم والمدارس في مصر",
+        "وزارة التربية والتعليم وقضايا التعليم المصري",
+    ),
+    "politics": (
+        "أخبار السياسة والحكومة في مصر",
+        "قرارات مجلس الوزراء والبرلمان المصري",
+    ),
+    "society": (
+        "الأوضاع الاجتماعية والمعيشة في مصر",
+        "الحماية الاجتماعية والتموين والمعاشات في مصر",
+    ),
+    "sports": (
+        "أخبار الرياضة المصرية",
+        "الدوري المصري والمنتخب الوطني",
+    ),
+}
+
+
+def generate_search_formulations(
+    text: str,
+    *,
+    domain: str | None = None,
+    broad_domain: bool = False,
+    channel: str | None = None,
+) -> tuple[str, ...]:
+    """Generate clean, semantically equivalent Arabic search queries."""
+    formulations: list[str] = []
+
+    def _add(q: str) -> None:
+        cleaned = re.sub(r"\s+", " ", str(q or "")).strip()
+        if cleaned and cleaned not in formulations:
+            formulations.append(cleaned)
+
+    if broad_domain and domain and domain in _DOMAIN_SEARCH_FORMULATIONS:
+        norm_text = normalize_query_text(text)
+        if domain == "society" and any(
+            kw in norm_text for kw in ("تعليم", "مدارس", "مدرسه", "جامعات", "جامعه", "education")
+        ):
+            for base_q in _DOMAIN_SEARCH_FORMULATIONS["education"]:
+                _add(f"{base_q} {channel}".strip() if channel else base_q)
+        else:
+            for base_q in _DOMAIN_SEARCH_FORMULATIONS[domain]:
+                _add(f"{base_q} {channel}".strip() if channel else base_q)
+    else:
+        framed = strip_conversational_framing(text)
+        if re.search(r"[a-z]", framed):
+            framed = _english_to_arabic_hint(framed)
+        framed = re.sub(r"\b(?:the|a|an|in|of|about|for|on|to|s)\b", " ", framed).strip()
+        if framed:
+            _add(framed)
+        norm = normalize_query_text(text)
+        if norm and norm != framed:
+            _add(norm)
+    return tuple(formulations[:4])
+
+
 @dataclass(frozen=True)
 class QueryUnderstanding:
-    """Small deterministic summary used by tests and tracing."""
+    """Deterministic semantic summary used by router, retrieval, discovery, and tracing."""
 
     normalized: str
     intent: str
@@ -1027,6 +1255,11 @@ class QueryUnderstanding:
     relation_terms: tuple[str, ...] = ()
     domain: str | None = None
     broad_domain: bool = False
+    requested_source_type: str = "any"
+    media_subintent: str = "general"
+    channel_or_publisher: str | None = None
+    query_type: str = "specific_fact"
+    search_formulations: tuple[str, ...] = ()
 
 
 def understand_query(text: str) -> QueryUnderstanding:
@@ -1034,6 +1267,21 @@ def understand_query(text: str) -> QueryUnderstanding:
     normalized = normalize_query_text(text)
     domain = classify_news_domain(normalized)
     broad_domain = is_broad_domain_request(normalized)
+    requested_source_type, media_subintent, channel = detect_resource_intent(text)
+    formulations = generate_search_formulations(
+        text, domain=domain, broad_domain=broad_domain, channel=channel
+    )
+    if requested_source_type in {"video", "article"}:
+        query_type = "media_resource"
+    elif media_subintent == "explanation":
+        query_type = "explanation"
+    elif broad_domain:
+        query_type = "summary"
+    elif is_latest_news_request(normalized):
+        query_type = "latest_news"
+    else:
+        query_type = "specific_fact"
+
     if is_latest_news_request(normalized):
         return QueryUnderstanding(
             normalized=normalized,
@@ -1043,6 +1291,11 @@ def understand_query(text: str) -> QueryUnderstanding:
             relation_terms=relation_terms_for_text(normalized),
             domain=domain,
             broad_domain=broad_domain,
+            requested_source_type=requested_source_type,
+            media_subintent=media_subintent,
+            channel_or_publisher=channel,
+            query_type=query_type,
+            search_formulations=formulations,
         )
     intent, reason = classify_incomplete_query(normalized)
     if intent:
@@ -1054,6 +1307,11 @@ def understand_query(text: str) -> QueryUnderstanding:
             relation_terms=relation_terms_for_text(normalized),
             domain=domain,
             broad_domain=broad_domain,
+            requested_source_type=requested_source_type,
+            media_subintent=media_subintent,
+            channel_or_publisher=channel,
+            query_type=query_type,
+            search_formulations=formulations,
         )
     return QueryUnderstanding(
         normalized=normalized,
@@ -1063,6 +1321,11 @@ def understand_query(text: str) -> QueryUnderstanding:
         relation_terms=relation_terms_for_text(normalized),
         domain=domain,
         broad_domain=broad_domain,
+        requested_source_type=requested_source_type,
+        media_subintent=media_subintent,
+        channel_or_publisher=channel,
+        query_type=query_type,
+        search_formulations=formulations,
     )
 
 
@@ -1079,6 +1342,9 @@ __all__ = [
     "base_token",
     "classify_incomplete_query",
     "classify_news_domain",
+    "detect_channel_or_publisher",
+    "detect_resource_intent",
+    "generate_search_formulations",
     "is_broad_domain_request",
     "is_gold_price_question",
     "is_hard_invalid_input",
@@ -1088,6 +1354,7 @@ __all__ = [
     "relation_for_token",
     "relation_matches_text",
     "relation_terms_for_text",
+    "strip_conversational_framing",
     "tokenize_query",
     "understand_query",
 ]

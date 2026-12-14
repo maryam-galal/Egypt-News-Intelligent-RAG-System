@@ -29,6 +29,13 @@ GOLD_DB_PASSWORD=...
 YOUTUBE_API_KEY=
 YOUTUBE_ON_DEMAND_ENABLED=false
 
+# Optional: Telegram MTProto (public t.me/s collection needs no credentials)
+TELEGRAM_API_ID=
+TELEGRAM_API_HASH=
+
+# Optional: require X-Admin-Token on admin POST endpoints
+EGYPT_NEWS_ADMIN_TOKEN=
+
 # Optional: Cohere audio transcription (disabled unless explicitly enabled)
 COHERE_API_KEY=
 COHERE_TRANSCRIPTION_ENABLED=false

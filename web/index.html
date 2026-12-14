@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>رادار أخبار مصر | تحليل إخباري ذكي</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230d9488'/%3E%3Cpath d='M17 37l8-11 7 7 10-14' stroke='%23ffffff' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='42' cy='19' r='4' fill='%23fbbf24'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
@@ -30,7 +31,7 @@
     <div class="brand">
       <span class="brand-dot" aria-hidden="true"></span>
       <span class="brand-name">رادار أخبار مصر</span>
-      <span class="brand-tag" title="تحليل ذكي كل 15 دقيقة من 5 مصادر مصرية">مباشر</span>
+      <span class="brand-tag" title="تحليل ذكي كل 15 دقيقة من الصحف المصرية وتليجرام ويوتيوب">مباشر</span>
     </div>
 
     <button id="mobile-menu-btn" class="mobile-menu-btn" aria-label="فتح القائمة" aria-expanded="false">
@@ -46,12 +47,13 @@
       <a href="#workspace" data-jump-tab="tab-clusters">القصص المشتركة</a>
       <a href="#workspace" data-jump-tab="tab-all-articles">أرشيف كل الأخبار</a>
       <a href="#workspace" data-jump-tab="tab-youtube">مركز عمليات يوتيوب</a>
+      <a href="#workspace" data-jump-tab="tab-telegram">تليجرام</a>
     </nav>
 
     <div class="nav-actions">
-      <button id="btn-toggle-theme" class="btn-outline theme-toggle" aria-pressed="false" title="تبديل الوضع الفاتح والداكن">
-        <span class="theme-icon" aria-hidden="true">☀</span>
-        <span class="theme-label">الوضع الفاتح</span>
+      <button id="btn-toggle-theme" class="btn-outline theme-toggle" type="button" aria-pressed="false" title="التبديل إلى الوضع الفاتح" aria-label="التبديل إلى الوضع الفاتح">
+        <span class="theme-option theme-option-light"><span class="theme-glyph" aria-hidden="true">☀</span><span class="theme-option-text">فاتح</span></span>
+        <span class="theme-option theme-option-dark"><span class="theme-glyph" aria-hidden="true">☾</span><span class="theme-option-text">داكن</span></span>
       </button>
       <button id="btn-toggle-motion" class="btn-outline" aria-pressed="false" title="إيقاف أو تشغيل المؤثرات الحركية للأجهزة البطيئة">
         إيقاف الحركة
@@ -72,7 +74,7 @@
       <div class="command-panel">
         <div class="hero-badge">
           <span class="pulse-dot" aria-hidden="true"></span>
-          <span>أرشيف الأخبار المصرية ويوتيوب • تحديث تلقائي كل 15 دقيقة (اليوم السابع، المصري اليوم، القاهرة 24، مصراوي، الشروق)</span>
+          <span>أرشيف الأخبار المصرية ويوتيوب وتليجرام • تحديث تلقائي كل 15 دقيقة (اليوم السابع، المصري اليوم، القاهرة 24، مصراوي، الشروق)</span>
         </div>
 
         <h1 class="hero-title">
@@ -166,42 +168,55 @@
   <!-- 3. Organized Tabbed Intelligence Workspace -->
   <section id="workspace" class="workspace-section" aria-label="مساحة استعراض الأخبار والتحليلات">
     <div class="container">
+      <div class="workspace-head">
+        <div>
+          <h2>مساحة العمل الإخبارية</h2>
+          <p>ثمانية أقسام منظمة: ابدأ بالأخبار عالية الأثر، ثم المشكلات والأحداث، وتابع النشرة والقصص المشتركة والأرشيف ومصادر يوتيوب وتليجرام.</p>
+        </div>
+        <span class="workspace-live"><span class="pulse-dot" aria-hidden="true"></span> تحديث تلقائي كل 15 دقيقة</span>
+      </div>
+
       <div class="workspace-nav" role="tablist" aria-label="أقسام الرصد الإخباري">
-        <button class="wtab active" role="tab" aria-selected="true" data-target="tab-impact">
+        <button id="wtab-impact" class="wtab active" role="tab" aria-selected="true" aria-controls="tab-impact" data-target="tab-impact">
           <span class="wtab-dot dot-amber" aria-hidden="true"></span>
-          1. الأخبار عالية الأثر
+          الأخبار عالية الأثر
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-issues">
+        <button id="wtab-issues" class="wtab" role="tab" aria-selected="false" aria-controls="tab-issues" data-target="tab-issues">
           <span class="wtab-dot dot-rose" aria-hidden="true"></span>
-          2. رادار المشكلات
+          رادار المشكلات
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-events">
+        <button id="wtab-events" class="wtab" role="tab" aria-selected="false" aria-controls="tab-events" data-target="tab-events">
           <span class="wtab-dot dot-teal" aria-hidden="true"></span>
-          3. متابعة الأحداث
+          متابعة الأحداث
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-digest">
+        <button id="wtab-digest" class="wtab" role="tab" aria-selected="false" aria-controls="tab-digest" data-target="tab-digest">
           <span class="wtab-dot dot-emerald" aria-hidden="true"></span>
-          4. النشرة والترندات
+          النشرة والترندات
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-clusters">
+        <button id="wtab-clusters" class="wtab" role="tab" aria-selected="false" aria-controls="tab-clusters" data-target="tab-clusters">
           <span class="wtab-dot dot-sky" aria-hidden="true"></span>
-          5. القصص المشتركة (<span id="kpi-clusters">0</span>)
+          القصص المشتركة <span class="wtab-count" id="kpi-clusters">0</span>
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-all-articles">
+        <button id="wtab-all-articles" class="wtab" role="tab" aria-selected="false" aria-controls="tab-all-articles" data-target="tab-all-articles">
           <span class="wtab-dot dot-teal" aria-hidden="true"></span>
-          6. أرشيف كل الأخبار
+          أرشيف كل الأخبار
         </button>
-        <button class="wtab" role="tab" aria-selected="false" data-target="tab-youtube">
+        <button id="wtab-youtube" class="wtab" role="tab" aria-selected="false" aria-controls="tab-youtube" data-target="tab-youtube">
           <span class="wtab-dot dot-rose" aria-hidden="true"></span>
-          7. مركز عمليات يوتيوب
+          مركز عمليات يوتيوب
+        </button>
+        <button id="wtab-telegram" class="wtab" role="tab" aria-selected="false" aria-controls="tab-telegram" data-target="tab-telegram">
+          <span class="wtab-dot dot-sky" aria-hidden="true"></span>
+          تليجرام <span class="wtab-count" id="kpi-telegram">0</span>
         </button>
       </div>
 
       <!-- TAB 1: High Impact Radar -->
-      <div id="tab-impact" class="wpanel active" role="tabpanel">
+      <div id="tab-impact" class="wpanel active" role="tabpanel" aria-labelledby="wtab-impact">
         <div class="panel-toolbar">
           <div>
             <h3>تنبيهات الأخبار عالية الأثر على مصر</h3>
+            <p class="panel-sub">أخبار صُنّفت كعالية الأثر، مع سبب التصنيف ودرجة التأثير والمصدر.</p>
           </div>
           <div class="filter-bar" role="group" aria-label="فلترة الأخبار عالية الأثر">
             <button class="fbtn active" data-filter="all">الكل</button>
@@ -214,10 +229,11 @@
       </div>
 
       <!-- TAB 2: Issues Radar -->
-      <div id="tab-issues" class="wpanel" role="tabpanel">
+      <div id="tab-issues" class="wpanel" role="tabpanel" aria-labelledby="wtab-issues">
         <div class="panel-toolbar">
           <div>
             <h3>رادار المشكلات والأزمات الخدمية</h3>
+            <p class="panel-sub">مشكلات خدمية مرصودة، مرتبة حسب الخطورة والقطاع والمحافظة.</p>
           </div>
           <div class="filter-bar" role="group" aria-label="فلترة المشكلات حسب الخطورة">
             <button class="ibtn fbtn active" data-sev="">الكل</button>
@@ -231,10 +247,11 @@
       </div>
 
       <!-- TAB 3: Events Tracker -->
-      <div id="tab-events" class="wpanel" role="tabpanel">
+      <div id="tab-events" class="wpanel" role="tabpanel" aria-labelledby="wtab-events">
         <div class="panel-toolbar">
           <div>
             <h3>متابعة الأحداث والمشاريع حسب المرحلة</h3>
+            <p class="panel-sub">أحداث ومشروعات عامة مع حالتها الزمنية وتفاصيل التقدم.</p>
           </div>
           <div class="filter-bar" role="group" aria-label="فلترة الأحداث حسب المرحلة">
             <button class="ebtn fbtn active" data-status="">كل المراحل</button>
@@ -249,7 +266,7 @@
       </div>
 
       <!-- TAB 4: Daily Digest + Trending Entities -->
-      <div id="tab-digest" class="wpanel" role="tabpanel">
+      <div id="tab-digest" class="wpanel" role="tabpanel" aria-labelledby="wtab-digest">
         <div class="panel-toolbar">
           <div>
             <h3>النشرة اليومية المختصرة وترند الكيانات</h3>
@@ -262,6 +279,35 @@
             <button class="entbtn fbtn" data-etype="مشروع">مشروعات</button>
             <button class="entbtn fbtn" data-etype="دولة">دول</button>
           </div>
+        </div>
+
+        <div class="bento-box personal-feed-box" style="margin-bottom: 22px;">
+          <div class="personal-feed-head">
+            <div>
+              <h4 class="bento-box-title">نشرة وتنبيهات حسب اهتماماتك</h4>
+              <p class="panel-sub">اختياراتك تُحفظ في هذا المتصفح فقط، وتُستخدم لعرض الأخبار المطابقة.</p>
+            </div>
+            <button id="personal-notifications-toggle" class="btn-outline" type="button">تفعيل تنبيهات المتصفح</button>
+          </div>
+          <div class="personal-feed-filters">
+            <label>المحافظة
+              <select id="personal-gov-filter" class="gov-select"><option value="">كل المحافظات</option></select>
+            </label>
+            <label>القسم
+              <select id="personal-category-filter" class="gov-select">
+                <option value="">كل الأقسام</option><option>سياسة</option><option>اقتصاد</option><option>حوادث</option>
+                <option>رياضة</option><option>صحة</option><option>تعليم</option><option>مجتمع</option><option>تكنولوجيا</option>
+              </select>
+            </label>
+            <label>الفترة
+              <select id="personal-days-filter" class="gov-select">
+                <option value="1">آخر 24 ساعة</option><option value="3">آخر 3 أيام</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option>
+              </select>
+            </label>
+            <button id="personal-feed-save" class="btn-primary" type="button">حفظ وعرض</button>
+          </div>
+          <div id="personal-feed-status" class="panel-sub" aria-live="polite"></div>
+          <div id="personal-feed-grid" class="cards-grid"></div>
         </div>
 
         <div class="bento-box" style="margin-bottom: 22px;">
@@ -291,10 +337,11 @@
       </div>
 
       <!-- TAB 5: Multi-Source Story Clusters -->
-      <div id="tab-clusters" class="wpanel" role="tabpanel">
+      <div id="tab-clusters" class="wpanel" role="tabpanel" aria-labelledby="wtab-clusters">
         <div class="panel-toolbar">
           <div>
             <h3>القصص المشتركة عبر المواقع المصرية</h3>
+            <p class="panel-sub">قصص غطّتها أكثر من جهة، مجمّعة في بطاقة واحدة لعرض سياقها الكامل.</p>
           </div>
         </div>
         <div id="clusters-grid" class="clusters-grid"></div>
@@ -302,10 +349,11 @@
       </div>
 
       <!-- TAB 6: All Analyzed Articles -->
-      <div id="tab-all-articles" class="wpanel" role="tabpanel">
+      <div id="tab-all-articles" class="wpanel" role="tabpanel" aria-labelledby="wtab-all-articles">
         <div class="panel-toolbar">
           <div>
             <h3>أرشيف كل الأخبار المحللة (<span id="all-articles-total">0</span> مقال)</h3>
+            <p class="panel-sub">ابحث في كامل الأرشيف أو صفِّه حسب القسم.</p>
           </div>
           <div class="filter-bar">
             <input id="all-articles-search" type="search" placeholder="ابحث في العناوين والملخصات..." class="gov-search-input" style="width: 240px;" aria-label="بحث في كل الأخبار" />
@@ -323,7 +371,7 @@
       </div>
 
       <!-- TAB 7: YouTube operations center -->
-      <div id="tab-youtube" class="wpanel" role="tabpanel">
+      <div id="tab-youtube" class="wpanel" role="tabpanel" aria-labelledby="wtab-youtube">
         <div class="panel-toolbar yt-toolbar">
           <div>
             <h3>مركز عمليات يوتيوب: من الاكتشاف إلى الاسترجاع</h3>
@@ -419,13 +467,37 @@
           </div>
         </section>
       </div>
+
+      <!-- TAB 8: Telegram public channels -->
+      <div id="tab-telegram" class="wpanel" role="tabpanel" aria-labelledby="wtab-telegram">
+        <div class="panel-toolbar">
+          <div>
+            <h3>تليجرام: منشورات القنوات العامة</h3>
+            <p id="telegram-meta" class="panel-sub">جارٍ تحميل منشورات تليجرام…</p>
+          </div>
+          <div class="filter-bar">
+            <input id="telegram-search" type="search" class="gov-search-input" placeholder="ابحث في منشورات تليجرام…" aria-label="بحث في منشورات تليجرام" />
+            <button id="telegram-refresh" class="btn-outline" type="button">تحديث</button>
+          </div>
+        </div>
+        <div id="telegram-sources-strip" class="telegram-sources-strip"></div>
+        <div id="telegram-grid" class="cards-grid"></div>
+        <div id="telegram-more-wrap" class="more-wrap"></div>
+      </div>
     </div>
   </section>
+
+  <div id="event-timeline-modal" class="event-timeline-modal hidden" role="dialog" aria-modal="true" aria-labelledby="event-timeline-title">
+    <div class="event-timeline-dialog">
+      <button id="event-timeline-close" class="drawer-close" type="button" aria-label="إغلاق">✕</button>
+      <div id="event-timeline-content"></div>
+    </div>
+  </div>
 
   <footer class="footer">
     <div class="container footer-inner">
       <span>منصة رصد وتحليل الأخبار المصرية</span>
-      <span>المصادر: اليوم السابع • المصري اليوم • القاهرة 24 • مصراوي • الشروق</span>
+      <span>المصادر: الصحف المصرية • قنوات تليجرام العامة • نصوص يوتيوب</span>
     </div>
   </footer>
 
@@ -482,8 +554,8 @@
       <input id="rag-date-from" type="date" class="gov-select hidden" aria-label="تاريخ البداية" />
       <input id="rag-date-to" type="date" class="gov-select hidden" aria-label="تاريخ النهاية" />
       <select id="rag-source-filter" class="gov-select" aria-label="تحديد مصادر الأدلة">
-        <option value="">المصادر: الصحف ويوتيوب</option>
-        <option value="newspaper">أخبار الصحف فقط</option>
+        <option value="">المصادر: الصحف وتليجرام ويوتيوب</option>
+        <option value="newspaper">الصحف وتليجرام</option>
         <option value="youtube">نصوص يوتيوب فقط</option>
       </select>
     </div>

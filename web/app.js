@@ -388,16 +388,13 @@ function refreshMapTheme() {
 
 function applyTheme(theme, persist = true) {
   const normalized = theme === "light" ? "light" : "dark";
+  const isLight = normalized === "light";
   document.documentElement.dataset.theme = normalized;
   const button = document.getElementById("btn-toggle-theme");
   if (button) {
-    const nextIsLight = normalized === "dark";
-    button.setAttribute("aria-pressed", nextIsLight ? "true" : "false");
-    const label = button.querySelector(".theme-label");
-    const icon = button.querySelector(".theme-icon");
-    if (label) label.textContent = nextIsLight ? "الوضع الفاتح" : "الوضع الداكن";
-    if (icon) icon.textContent = nextIsLight ? "☀" : "☾";
-    button.title = nextIsLight ? "التبديل إلى الوضع الفاتح" : "التبديل إلى الوضع الداكن";
+    button.setAttribute("aria-pressed", isLight ? "true" : "false");
+    button.setAttribute("aria-label", isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح");
+    button.title = isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح";
   }
   if (persist) {
     try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch (_error) { /* storage may be blocked */ }
@@ -924,6 +921,14 @@ async function loadGovernorates() {
         `<option value="">📍 كل محافظات مصر</option>` +
         governoratesList.map((g) => `<option value="${g.name}">📍 ${g.name}</option>`).join("");
     }
+    const personalGovSel = document.getElementById("personal-gov-filter");
+    if (personalGovSel) {
+      const current = personalGovSel.value;
+      personalGovSel.innerHTML =
+        `<option value="">كل المحافظات</option>` +
+        governoratesList.map((g) => `<option value="${g.name}">${g.name}</option>`).join("");
+      if (current) personalGovSel.value = current;
+    }
   } catch (err) {
     renderStateBox(
       document.getElementById("gov-pills"),
@@ -1220,10 +1225,185 @@ async function loadEvents(status = "") {
         ${ev.expected_outcome ? `<div class="alert-evidence">النتيجة المتوقعة: ${ev.expected_outcome}</div>` : ""}
         <div class="card-foot">
           <span>${ev.source_name} ${ev.event_date ? "• " + ev.event_date : ""}</span>
+          <button class="btn-outline event-timeline-open" type="button" data-event-id="${ev.id}">خط زمني وتغطيات</button>
           <a href="${ev.canonical_url}" target="_blank" rel="noopener">المصدر ↗</a>
         </div>
       </article>`
   );
+}
+
+// --- Personal feed (browser-owned preferences) and event timeline ---
+function loadPersonalPreferences() {
+  try {
+    return JSON.parse(localStorage.getItem("egypt-news-personal-feed") || "{}");
+  } catch (_error) {
+    return {};
+  }
+}
+
+let personalFeedFirstLoad = true;
+
+async function loadPersonalFeed(silent = false) {
+  const grid = document.getElementById("personal-feed-grid");
+  const status = document.getElementById("personal-feed-status");
+  if (!grid) return;
+  const prefs = loadPersonalPreferences();
+  const governorate = document.getElementById("personal-gov-filter")?.value ?? prefs.governorate ?? "";
+  const category = document.getElementById("personal-category-filter")?.value ?? prefs.category ?? "";
+  const days = document.getElementById("personal-days-filter")?.value ?? prefs.days ?? "1";
+  const params = new URLSearchParams({ days, limit: "40" });
+  if (governorate) params.set("governorate", governorate);
+  if (category) params.set("category", category);
+  if (!silent) grid.innerHTML = `<div class="loading-msg">جارٍ تجهيز نشرتك…</div>`;
+  try {
+    const res = await fetch("/api/personalized-feed?" + params.toString());
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const articles = data.articles || [];
+    const knownKey = "egypt-news-personal-seen";
+    let known = [];
+    try { known = JSON.parse(localStorage.getItem(knownKey) || "[]"); } catch (_error) { known = []; }
+    const knownSet = new Set(known.map(String));
+    const fresh = articles.filter((a) => !knownSet.has(String(a.id)));
+    const notifEnabled = localStorage.getItem("egypt-news-browser-notifications") === "true";
+    if (!personalFeedFirstLoad && notifEnabled && "Notification" in window && Notification.permission === "granted") {
+      fresh.slice(0, 3).forEach((article) => {
+        const notification = new Notification("خبر جديد يطابق اهتماماتك", {
+          body: article.title,
+          tag: "egypt-news-" + article.id,
+        });
+        notification.onclick = () => {
+          window.open(article.canonical_url, "_blank", "noopener");
+          notification.close();
+        };
+      });
+    }
+    personalFeedFirstLoad = false;
+    localStorage.setItem(knownKey, JSON.stringify(articles.map((a) => a.id).slice(0, 100)));
+    if (status) {
+      status.textContent = `${articles.length} خبر ضمن تفضيلاتك` +
+        (fresh.length && !notifEnabled ? ` • ${fresh.length} جديد منذ آخر زيارة` : "") +
+        ". تغطية المصادر تعكس الأرشيف ولا تثبت صحة الخبر.";
+    }
+    if (!articles.length) {
+      grid.innerHTML = `<div class="loading-msg">لا توجد أخبار مطابقة للفترة والاهتمامات المختارة.</div>`;
+      return;
+    }
+    grid.innerHTML = articles.map((a) => {
+      const coverage = Number(a.source_coverage || 1);
+      return `<article class="alert-card personal-feed-card">
+        <div class="badges-row">
+          <span class="badge">${escapeUiHtml(newsLabel(a.category, NEWS_CATEGORY_LABELS))}</span>
+          <span class="badge">${escapeUiHtml(a.source_name)}</span>
+          <span class="evidence-signal ${coverage < 2 ? "single" : ""}">${escapeUiHtml(a.coverage_label)}</span>
+          ${a.has_explicit_event_date ? `<span class="badge">تاريخ الحدث: ${escapeUiHtml(String(a.event_date).slice(0, 10))}</span>` : ""}
+        </div>
+        <h3>${escapeUiHtml(a.title)}</h3>
+        <p class="alert-rationale">${escapeUiHtml(a.summary_generated)}</p>
+        <div class="card-foot">
+          <span>تاريخ النشر: ${escapeUiHtml(a.published_at ? String(a.published_at).slice(0, 10) : "غير متاح")}</span>
+          <a href="${safeHrefUrl(a.canonical_url)}" target="_blank" rel="noopener">المصدر ↗</a>
+        </div>
+      </article>`;
+    }).join("");
+  } catch (error) {
+    if (!silent) grid.innerHTML = `<div class="loading-msg">تعذر تحميل النشرة المخصصة. حاول مرة أخرى.</div>`;
+    console.error("Personalized feed failed:", error);
+  }
+}
+
+async function openEventTimeline(eventId) {
+  const modal = document.getElementById("event-timeline-modal");
+  const content = document.getElementById("event-timeline-content");
+  if (!modal || !content) return;
+  modal.classList.remove("hidden");
+  content.innerHTML = `<div class="loading-msg">جارٍ تحميل الخط الزمني للتغطيات…</div>`;
+  try {
+    const res = await fetch("/api/events/" + encodeURIComponent(eventId));
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data.event) throw new Error("الحدث غير موجود");
+    const e = data.event;
+    const timeline = (data.timeline || []).map((t) => `<article class="timeline-entry">
+      <strong>${escapeUiHtml(t.source_name || "مصدر")}</strong>
+      <div class="timeline-dates">
+        ${t.published_at ? `<span>تاريخ النشر: ${escapeUiHtml(String(t.published_at).slice(0, 16).replace("T", " "))}</span>` : ""}
+        ${t.event_date ? `<span>تاريخ الحدث المذكور: ${escapeUiHtml(String(t.event_date).slice(0, 10))}</span>` : ""}
+      </div>
+      <p>${escapeUiHtml(t.title)}</p>
+      ${t.summary_generated ? `<p>${escapeUiHtml(t.summary_generated)}</p>` : ""}
+      <a href="${safeHrefUrl(t.canonical_url)}" target="_blank" rel="noopener">افتح المصدر الأصلي ↗</a>
+    </article>`).join("");
+    content.innerHTML = `
+      <span class="badge">${escapeUiHtml(newsLabel(e.event_type, NEWS_EVENT_TYPE_LABELS) || "حدث")}</span>
+      <span class="badge badge-amber">${escapeUiHtml(newsLabel(e.event_status, NEWS_EVENT_STATUS_LABELS))}</span>
+      <h2 id="event-timeline-title">${escapeUiHtml(e.event_title)}</h2>
+      <p class="alert-rationale">${escapeUiHtml(e.event_description)}</p>
+      <div class="timeline-dates">
+        <span>📍 ${escapeUiHtml(e.locations_label || "الموقع غير محدد")}</span>
+        ${e.event_date
+          ? `<span>تاريخ وقوع الحدث: ${escapeUiHtml(String(e.event_date).slice(0, 10))}</span>`
+          : `<span>تاريخ وقوع الحدث غير محدد في البيانات</span>`}
+      </div>
+      <h3 style="margin-top:22px;">تسلسل التغطيات الصحفية</h3>
+      <div class="timeline-list">${timeline}</div>
+      <p class="panel-sub">قد لا تذكر بعض التغطيات تاريخ وقوع الحدث صراحة.</p>`;
+  } catch (error) {
+    content.innerHTML = `<div class="loading-msg">تعذر تحميل تفاصيل الحدث. ${escapeUiHtml(error.message)}</div>`;
+  }
+}
+
+function initPersonalFeed() {
+  const prefs = loadPersonalPreferences();
+  const govSel = document.getElementById("personal-gov-filter");
+  const catSel = document.getElementById("personal-category-filter");
+  const daysSel = document.getElementById("personal-days-filter");
+  if (govSel && prefs.governorate) govSel.value = prefs.governorate;
+  if (catSel && prefs.category) catSel.value = prefs.category;
+  if (daysSel && prefs.days) daysSel.value = prefs.days;
+
+  document.getElementById("personal-feed-save")?.addEventListener("click", () => {
+    const nextPrefs = {
+      governorate: govSel?.value || "",
+      category: catSel?.value || "",
+      days: daysSel?.value || "1",
+    };
+    localStorage.setItem("egypt-news-personal-feed", JSON.stringify(nextPrefs));
+    loadPersonalFeed();
+  });
+
+  document.getElementById("personal-notifications-toggle")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (localStorage.getItem("egypt-news-browser-notifications") === "true") {
+      localStorage.setItem("egypt-news-browser-notifications", "false");
+      button.textContent = "تفعيل تنبيهات المتصفح";
+      return;
+    }
+    if (!("Notification" in window)) return;
+    const permission = await Notification.requestPermission();
+    const enabled = permission === "granted";
+    localStorage.setItem("egypt-news-browser-notifications", enabled ? "true" : "false");
+    button.textContent = enabled ? "إيقاف تنبيهات المتصفح" : "تفعيل تنبيهات المتصفح";
+  });
+
+  if (localStorage.getItem("egypt-news-browser-notifications") === "true" &&
+      "Notification" in window && Notification.permission === "granted") {
+    const notifyBtn = document.getElementById("personal-notifications-toggle");
+    if (notifyBtn) notifyBtn.textContent = "إيقاف تنبيهات المتصفح";
+  }
+
+  document.getElementById("event-timeline-close")?.addEventListener("click", () => {
+    document.getElementById("event-timeline-modal")?.classList.add("hidden");
+  });
+  document.getElementById("event-timeline-modal")?.addEventListener("click", (event) => {
+    if (event.target.id === "event-timeline-modal") event.currentTarget.classList.add("hidden");
+  });
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest(".event-timeline-open");
+    if (button) openEventTimeline(button.dataset.eventId);
+  });
+
+  loadPersonalFeed(true);
 }
 
 async function loadEntities(etype = "") {
@@ -1438,6 +1618,103 @@ function switchWorkspaceTab(targetId) {
   document.querySelectorAll(".wpanel").forEach((p) => {
     p.classList.toggle("active", p.id === targetId);
   });
+  const activeTab = document.querySelector(`.wtab[data-target="${targetId}"]`);
+  const nav = activeTab ? activeTab.closest(".workspace-nav") : null;
+  if (activeTab && nav && nav.scrollWidth > nav.clientWidth) {
+    activeTab.scrollIntoView({
+      block: "nearest",
+      inline: "center",
+      behavior: reducedMotion ? "auto" : "smooth",
+    });
+  }
+}
+
+// --- Telegram public channels ------------------------------------------------
+let telegramNewsLoaded = false;
+let telegramNewsSearchTimer = null;
+
+async function loadTelegramSources() {
+  const strip = document.getElementById("telegram-sources-strip");
+  if (!strip) return;
+  try {
+    const res = await fetch("/api/telegram/sources");
+    if (!res.ok) throw new Error(`تعذر تحميل قنوات تليجرام (${res.status}).`);
+    const data = await res.json();
+    const channels = data.channels || [];
+    if (!channels.length) {
+      strip.innerHTML = `<span class="panel-sub">لا توجد قنوات تليجرام مُعرّفة بعد.</span>`;
+      return;
+    }
+    strip.innerHTML = channels
+      .map(
+        (ch) => `
+        <span class="telegram-source-chip" title="@${escapeUiHtml(ch.handle)}">
+          <span>${escapeUiHtml(ch.source_name)}</span>
+          <strong>${Number(ch.ingested_count || 0).toLocaleString("ar-EG")}</strong>
+        </span>`
+      )
+      .join("");
+  } catch (error) {
+    strip.innerHTML = `<span class="panel-sub">${escapeUiHtml(error.message || "تعذر تحميل القنوات.")}</span>`;
+  }
+}
+
+async function loadTelegramNews(query = "") {
+  const grid = document.getElementById("telegram-grid");
+  const moreWrap = document.getElementById("telegram-more-wrap");
+  const meta = document.getElementById("telegram-meta");
+  if (!grid) return;
+  try {
+    let url = "/api/telegram?limit=300";
+    if (query.trim()) url += "&q=" + encodeURIComponent(query.trim());
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`تعذر تحميل منشورات تليجرام (${res.status}).`);
+    const data = await res.json();
+    const posts = data.posts || [];
+    const kpi = document.getElementById("kpi-telegram");
+    if (kpi) kpi.textContent = Number(data.total || 0).toLocaleString("ar-EG");
+    if (meta) {
+      meta.textContent = posts.length
+        ? `آخر ${posts.length.toLocaleString("ar-EG")} منشور من أصل ${Number(data.total || 0).toLocaleString("ar-EG")} منشور مُفهرس.`
+        : "لا توجد منشورات تليجرام مطابقة بعد.";
+    }
+    if (!posts.length) {
+      grid.innerHTML = `<div class="loading-msg">لم تُجمع أي منشورات تليجرام بعد. شغّل جامع تليجرام أو انتظر دورة Airflow القادمة.</div>`;
+      if (moreWrap) moreWrap.innerHTML = "";
+      return;
+    }
+    renderPaginatedList(
+      posts,
+      grid,
+      moreWrap,
+      (post) => `
+        <article class="alert-card telegram-card">
+          <div class="badges-row">
+            <span class="badge badge-sky">تليجرام</span>
+            <span class="badge">${escapeUiHtml(post.source_name || "")}</span>
+            ${post.category ? `<span class="badge">${newsLabel(post.category, NEWS_CATEGORY_LABELS)}</span>` : ""}
+            ${getToneBadge(post.tone)}
+          </div>
+          <h3>${escapeUiHtml(post.title || "")}</h3>
+          <p class="alert-rationale">${escapeUiHtml(post.summary_generated || "")}</p>
+          <div class="card-foot">
+            <span>${post.published_at ? String(post.published_at).slice(0, 16).replace("T", " ") : ""}</span>
+            <a href="${safeHrefUrl(post.canonical_url)}" target="_blank" rel="noopener">فتح المنشور ↗</a>
+          </div>
+        </article>`,
+      36
+    );
+  } catch (error) {
+    grid.innerHTML = `<div class="loading-msg">${escapeUiHtml(error.message || "تعذر تحميل منشورات تليجرام.")}</div>`;
+    if (moreWrap) moreWrap.innerHTML = "";
+  }
+}
+
+function initTelegramWorkspace() {
+  if (telegramNewsLoaded) return;
+  telegramNewsLoaded = true;
+  loadTelegramNews();
+  loadTelegramSources();
 }
 
 // --- YouTube registry / acquisition workspace (read-only) ---
@@ -2274,6 +2551,7 @@ document.addEventListener("DOMContentLoaded", () => {
   loadEntities();
   loadClusters();
   loadAllArticles();
+  initPersonalFeed();
 
   const motionBtn = document.getElementById("btn-toggle-motion");
   if (motionBtn) {
@@ -3216,12 +3494,33 @@ async function handleRagQuestion(questionText) {
         youtubeRegistryLoaded = true;
         loadYoutubeRegistry();
       }
+      if (tab.dataset.target === "tab-telegram") initTelegramWorkspace();
     });
   });
+
+  const telegramSearch = document.getElementById("telegram-search");
+  if (telegramSearch) {
+    telegramSearch.addEventListener("input", () => {
+      clearTimeout(telegramNewsSearchTimer);
+      telegramNewsSearchTimer = setTimeout(() => loadTelegramNews(telegramSearch.value), 300);
+    });
+  }
+  const telegramRefresh = document.getElementById("telegram-refresh");
+  if (telegramRefresh) {
+    telegramRefresh.addEventListener("click", () => {
+      const input = document.getElementById("telegram-search");
+      loadTelegramNews(input ? input.value : "");
+      loadTelegramSources();
+    });
+  }
 
   document.querySelectorAll("[data-jump-tab]").forEach((link) => {
     link.addEventListener("click", (event) => {
       switchWorkspaceTab(link.dataset.jumpTab);
+      if (link.dataset.jumpTab === "tab-telegram") {
+        initTelegramWorkspace();
+        return;
+      }
       if (link.dataset.jumpTab !== "tab-youtube") return;
       event.preventDefault();
       const scrollToPanel = () => {

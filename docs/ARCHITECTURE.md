@@ -31,6 +31,8 @@ operational setup see [docs/SETUP.md](SETUP.md).
 | LLM analysis | `src/llm_analyzer.py` | Local Ollama-compatible analysis (Qwen and multilingual paraphrase models). |
 | Gold insights | `src/gold_features.py` | Story clusters, daily digest, alerts, issues, events, entities. |
 | Database load | `src/db_loader.py` | Additive merge of Gold JSON into PostgreSQL; never deletes or truncates. |
+| Telegram collection | `src/telegram_collector.py`, `src/telegram_mtproto.py` | Public `t.me/s/<handle>` collection, optional Telethon discovery/backfill/streaming, Gold analysis, and RAG indexing. |
+| Telegram schedule | `dags/telegram_news_dag.py` | Bounded 15-minute public-channel collection pass (staggered from the newspaper scraper). |
 | RAG engine | `src/rag_engine.py` | Hybrid retrieval (semantic + lexical), question routing, evidence assessment integration, answer generation, deterministic contracts, on-demand discovery orchestration. |
 | Evidence assessment | `src/rag_evidence_assessment.py` | Question-term extraction, item quality/geo/date checks, coverage computation, `assess_evidence`. |
 | Arabic query handling | `src/arabic_query.py`, `src/query_router.py` | Arabic normalization, intent routing, English-keyboard input conversion. |
@@ -54,7 +56,9 @@ operational setup see [docs/SETUP.md](SETUP.md).
 2. **Retrieve** candidates from the archive using hybrid semantic/lexical
    search with configurable candidate pools, geographic and temporal
    filters, duplicate/syndication handling, and Egypt relevance guards
-   (`hybrid_retrieve`, `src/rag_engine.py`).
+   (`hybrid_retrieve`, `src/rag_engine.py`). The public-text retrieval family
+   includes both newspaper articles and Telegram channel posts; YouTube
+   transcript evidence is retrieved separately and merged.
 3. **Assess** evidence (`assess_evidence` in
    `src/rag_evidence_assessment.py`): item quality, location, date
    agreement, entity/claim/subject coverage, absence handling, and

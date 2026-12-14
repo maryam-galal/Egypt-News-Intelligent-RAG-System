@@ -122,9 +122,9 @@ class NewspaperDiscoveryConfig:
     # Off unless the deployment explicitly enables consent-gated newspaper
     # acquisition. The scheduled scraper is unaffected.
     enabled: bool = False
-    max_queries: int = 2
-    max_candidates: int = 8
-    max_acquisitions: int = 2
+    max_queries: int = 3
+    max_candidates: int = 12
+    max_acquisitions: int = 4
     max_results_per_query: int = 15
     min_text_chars: int = 180
     timeout_seconds: int = 20
@@ -135,9 +135,9 @@ class NewspaperDiscoveryConfig:
             # Consent is always required. This switch only disables the
             # capability for deployments that do not want any network search.
             enabled=_env_bool("NEWSPAPER_ON_DEMAND_ENABLED", False),
-            max_queries=_env_int("NEWSPAPER_DISCOVERY_MAX_QUERIES", 2, minimum=1, maximum=5),
-            max_candidates=_env_int("NEWSPAPER_DISCOVERY_MAX_CANDIDATES", 8, minimum=1, maximum=30),
-            max_acquisitions=_env_int("NEWSPAPER_DISCOVERY_MAX_ACQUISITIONS", 2, minimum=0, maximum=5),
+            max_queries=_env_int("NEWSPAPER_DISCOVERY_MAX_QUERIES", 3, minimum=1, maximum=5),
+            max_candidates=_env_int("NEWSPAPER_DISCOVERY_MAX_CANDIDATES", 12, minimum=1, maximum=30),
+            max_acquisitions=_env_int("NEWSPAPER_DISCOVERY_MAX_ACQUISITIONS", 4, minimum=0, maximum=8),
             max_results_per_query=_env_int(
                 "NEWSPAPER_DISCOVERY_MAX_RESULTS_PER_QUERY", 15, minimum=1, maximum=50
             ),
@@ -172,21 +172,30 @@ def should_attempt_newspaper_discovery(
 
 
 def _search_queries(question: str, terms: QuestionTerms) -> list[str]:
+    from src.arabic_query import strip_conversational_framing, understand_query
+
     queries: list[str] = []
-    # Prefer clean extracted subject/claim terms first so conversational framing
-    # ("ماذا قالت التقارير التلفزيونية عن...") never crowds out Bing News results.
+    understanding = understand_query(question)
+    if understanding.broad_domain and understanding.search_formulations:
+        for form in understanding.search_formulations:
+            if form and form not in queries:
+                queries.append(form)
+    # Prefer clean extracted subject/claim terms so conversational framing
+    # never crowds out Bing News results.
     subject_parts = list(terms.claim_terms[:3]) + list(terms.subject_terms or terms.entity_terms)
     dedup_parts: list[str] = []
     for part in subject_parts:
         if part and part not in dedup_parts:
             dedup_parts.append(part)
     subject = re.sub(r"\s+", " ", " ".join(dedup_parts)).strip()
-    if subject:
+    if subject and subject not in queries:
         queries.append(subject)
-    cleaned_question = re.sub(r"\s+", " ", str(question or "")).strip(" ؟?!.،")
+    cleaned_question = strip_conversational_framing(question) or re.sub(
+        r"\s+", " ", str(question or "")
+    ).strip(" ؟?!.،")
     if cleaned_question and cleaned_question not in queries:
         queries.append(cleaned_question)
-    return queries[:2]
+    return queries[:3]
 
 
 def _bing_news_url(query: str) -> str:

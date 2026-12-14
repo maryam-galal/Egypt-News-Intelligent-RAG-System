@@ -33,7 +33,8 @@ _ARABIC_PUNCTUATION_RE = re.compile(r"[\u060C\u061B\u061F\u066A-\u066D\u06D4]")
 # Match synthetic test/document code markers (containing digits or underscore codes),
 # never ordinary uppercase news acronyms like IMF, GDP, USA, UNRWA, BBC, NATO.
 _MARKER_RE = re.compile(
-    r"(?!(?:COVID-19|covid-19)\b)(?:[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]*\d[A-Za-z0-9]*)+|[A-Z]{2,}[A-Z0-9]*_[A-Z0-9_-]+|[A-Z]{2,}[A-Z0-9_-]*\d[A-Z0-9_-]*)"
+    r"(?!(?:COVID-19|covid-19)\b)(?:[A-Za-z][A-Za-z0-9]*(?:[-_][A-Za-z0-9]*\d[A-Za-z0-9]*)+|[A-Z]{2,}[A-Z0-9]*_[A-Z0-9_-]+|[A-Z]{2,}[A-Z0-9_-]*\d[A-Z0-9_-]*)",
+    re.IGNORECASE,
 )
 _CHUNK_HEADER_TAG_RE = re.compile(
     r"\[(?:\d+|\?)\s*-\s*(?:\d+|\?)\s*ms\](?:\[[^\]]*\]){0,2}\s*|"
@@ -105,6 +106,11 @@ _QUESTION_STOPWORDS = {
     "كلمني", "حدثني", "عرفني", "ممكن", "عايز", "عاوز", "عايزه", "عاوزه",
     "محتاج", "عندك", "فيه", "فيش", "مفيش", "امال", "أمال", "اومال",
     "بص", "معلش", "فضلك", "تقدر", "بخصوص", "بالنسبه", "بالنسبة",
+    "عامل", "عامله", "عاملة", "تسير", "يسير", "اللي", "بتواجه", "تواجه", "يواجه",
+    "دورلي", "دور", "ابحث", "هاتلي", "اشوف", "بتشرح", "تشرح", "يشرح",
+    "المصريين", "مصريين", "اخيره", "أخيرة",
+    "find", "explaining", "explain", "videos", "video", "newspaper",
+    "situation", "situations", "problems", "issues", "challenges",
     # Comparative framing words (not news subjects).
     "قارن", "مقارنه", "مقارنة", "بينهما", "بينهم", "الفرق", "فرق", "ايهما", "أيهما", "مقابل",
 }
@@ -129,6 +135,9 @@ _GENERIC_MODIFIERS = {
     "الان", "الآن", "حاليا", "حالياً", "الماضي", "الماضيه", "السابق",
     "قطاع", "منطقه", "منطقة", "محافظه", "محافظة", "مدينه", "مدينة",
     "نادي", "النادي",
+    "تصريح", "تصريحات", "لقاءات", "مقابلات", "وثائقي", "وثائقيات",
+    "مشاكل", "مشكله", "مشكلة", "قضايا", "قضيه", "قضية", "تحديات", "تحدي",
+    "وضع", "اوضاع", "أوضاع", "حاله", "حالة", "احوال", "أحوال",
     "مصري", "مصريه", "مصرية", "المصري", "المصرية", "المصريه",
     "حقيقي", "حقيقية", "حقيقة", "حقيقه", "رسمي", "رسمية", "اخير", "أخير",
     "كبير", "كبيره", "صغير", "صغيره", "محتمل", "محتمله", "عاجل", "عاجله",
@@ -478,8 +487,9 @@ def extract_question_terms(question: str, extra_terms: Iterable[str] = ()) -> Qu
             or raw_norm in _DATE_MONTH_STEMS
         ):
             continue
-        if _is_stopword_or_generic_token(raw_norm, stem):
-            continue
+        # Extra terms are explicitly requested by the caller; do not drop them
+        # through stopword/generic filtering.
+        pass
         seen.add(stem)
         match_stem = _stem_match_suffix(stem)
         if stem in _NORMALIZED_CLAIM_STEMS or match_stem in _NORMALIZED_CLAIM_STEMS:
@@ -2025,6 +2035,59 @@ def _is_incidental_landmark_subject(terms: QuestionTerms, norm_text: str, item: 
     return saw_occurrence
 
 
+_HISTORICAL_QUESTION_CUES = (
+    "تاريخ", "تاريخي", "تاريخيه", "ثوره", "عرابي", "1881", "1882",
+    "1919", "1952", "1973", "25 يناير", "30 يونيو", "قديما", "القرن",
+    "عهد", "ملكي", "الاحتلال البريطاني", "محمد علي", "الخديوي",
+)
+_HISTORICAL_ITEM_CUES = (
+    "الثوره العرابيه", "احمد عرابي", "عرابي", "الخديوي توفيق", "الاحتلال البريطاني",
+    "الصف الثالث الثانوي", "الصف الاول الثانوي", "منهج التاريخ", "ماده التاريخ",
+    "درس تاريخ", "شرح تاريخ", "1881", "1882", "ثوره 1919", "ثوره يوليو",
+    "القرن التاسع عشر", "القرن الثامن عشر", "عهد محمد علي", "عهد اسماعيل",
+)
+_ECONOMY_MACRO_CUES = (
+    "تضخم", "سعر الصرف", "الدولار", "البنك المركزي", "الموازنه", "النمو الاقتصادي",
+    "الناتج المحلي", "صندوق النقد", "الديون الخارجيه", "الاستثمار الاجنبي",
+    "البطاله", "الحكومه", "مجلس الوزراء", "وزاره الماليه", "وزاره التخطيط",
+    "الاسعار", "التموين", "الصادرات", "الواردات", "الاحتياطي النقدي",
+    "سعر الفائده", "السوق المصري", "البورصه المصريه", "قناه السويس", "السياحه",
+    "الاقتصاد المصري", "الوضع الاقتصادي", "السياسه النقديه",
+)
+_ECONOMY_MICRO_COMPANY_CUES = (
+    "مصنع بوليستر", "شركه ", "تخفيض ديون شركه", "ارباح شركه", "مساهمي شركه",
+    "افتتاح مصنع", "مشروع مصنع", "شركات قطاع خاص", "جمعيه عموميه لشركه",
+)
+
+
+def _is_historical_mismatch(item: Mapping[str, Any], question_norm: str) -> bool:
+    """Reject historical/curriculum items when the user asks a contemporary question."""
+    if any(_normalize_arabic_for_match(cue) in question_norm for cue in _HISTORICAL_QUESTION_CUES):
+        return False
+    title_norm = normalize_text(str(item.get("title") or ""))
+    text_norm = normalize_text(_item_text(item))
+    combined = f"{title_norm} {text_norm}"
+    return any(_normalize_arabic_for_match(cue) in combined for cue in _HISTORICAL_ITEM_CUES)
+
+
+def _is_micro_company_for_macro_question(item: Mapping[str, Any], question_norm: str) -> bool:
+    """Reject isolated company/factory stories for broad national economy questions."""
+    is_macro_econ = any(
+        cue in question_norm
+        for cue in ("وضع مصر الاقتصادي", "الوضع الاقتصادي", "الاقتصاد المصري", "احوال اقتصاديه", "حاله الاقتصاد")
+    )
+    if not is_macro_econ:
+        return False
+    title_norm = normalize_text(str(item.get("title") or ""))
+    text_norm = normalize_text(_item_text(item))
+    combined = f"{title_norm} {text_norm}"
+    has_micro = any(_normalize_arabic_for_match(cue) in combined for cue in _ECONOMY_MICRO_COMPANY_CUES)
+    if not has_micro:
+        return False
+    has_macro = any(_normalize_arabic_for_match(cue) in combined for cue in _ECONOMY_MACRO_CUES)
+    return not has_macro
+
+
 def assess_evidence(
     question: str,
     retrieved: Iterable[Mapping[str, Any]],
@@ -2080,15 +2143,6 @@ def assess_evidence(
             terms=terms,
         )
 
-    if not terms.has_specific_terms:
-        return EvidenceAssessment(
-            sufficient=bool(items),
-            reason="general_query" if items else "no_results",
-            confidence=1.0 if items else 0.0,
-            usable_items=items,
-            terms=terms,
-        )
-
     if not items:
         return EvidenceAssessment(
             sufficient=False,
@@ -2098,6 +2152,51 @@ def assess_evidence(
         )
 
     question_norm = normalize_text(question)
+    # Filter historical educational/past-event noise and isolated micro-company
+    # noise on contemporary/macro questions before generic or specific checks.
+    filtered_items: list[dict[str, Any]] = []
+    historical_rejected = 0
+    micro_rejected = 0
+    for item in items:
+        if _is_historical_mismatch(item, question_norm):
+            historical_rejected += 1
+            continue
+        if _is_micro_company_for_macro_question(item, question_norm):
+            micro_rejected += 1
+            continue
+        filtered_items.append(item)
+    items = filtered_items
+    if not items:
+        reason = (
+            "historical_mismatch"
+            if historical_rejected
+            else ("micro_company_mismatch" if micro_rejected else "no_results")
+        )
+        return EvidenceAssessment(
+            sufficient=False,
+            reason=reason,
+            confidence=0.0,
+            terms=terms,
+        )
+
+    if not terms.has_specific_terms:
+        return EvidenceAssessment(
+            sufficient=bool(items),
+            reason="general_query" if items else "no_results",
+            confidence=1.0 if items else 0.0,
+            usable_items=items,
+            terms=terms,
+        )
+
+    from src.arabic_query import is_broad_domain_request as _is_broad_domain_req
+    if _is_broad_domain_req(question):
+        return EvidenceAssessment(
+            sufficient=bool(items),
+            reason="sufficient" if items else "no_results",
+            confidence=1.0 if items else 0.0,
+            usable_items=items,
+            terms=terms,
+        )
     ahly_club_question = _question_is_about_ahly_club(question)
     details_requested = bool(_DETAIL_REQUEST_RE.search(question_norm))
     incident_claim_requested = any(

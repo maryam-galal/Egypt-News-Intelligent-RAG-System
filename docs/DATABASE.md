@@ -21,6 +21,7 @@ explicit arguments.
 - `sql/migrations/008_youtube_transcript_acquisition.sql`
 - `sql/migrations/009_public_transcript_acquisition.sql`
 - `sql/migrations/010_schema_consistency_and_safety.sql`
+- `sql/migrations/011_telegram_sources.sql`
 
 ## Main tables (Gold/RAG)
 

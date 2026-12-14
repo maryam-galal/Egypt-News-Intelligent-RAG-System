@@ -1,10 +1,10 @@
 # Egypt news RAG (phase 1)
 
 An Egypt-focused news retrieval-augmented (RAG) system over a PostgreSQL
-"Gold" archive of Egyptian newspaper articles plus YouTube evidence
-(public captions, transcripts, or audio-derived transcripts). The chatbot
-answers questions in Arabic, cites only supporting evidence, and discloses
-uncertainty, disagreement, and missing coverage.
+"Gold" archive of Egyptian newspaper articles, public Telegram channel posts,
+and YouTube evidence (public captions, transcripts, or audio-derived
+transcripts). The chatbot answers questions in Arabic, cites only supporting
+evidence, and discloses uncertainty, disagreement, and missing coverage.
 
 This repository is the phase 1 codebase. It is not a hosted service; it runs
 locally against a PostgreSQL database (`egypt_news_gold`) and, for local
@@ -13,8 +13,9 @@ answer generation, an Ollama-compatible endpoint.
 ## What the system does
 
 - Ingests Egyptian newspaper articles (scrape → transform → analyze →
-  Gold/PostgreSQL) and YouTube evidence (metadata, public captions,
-  permission-free transcripts, or audio + transcription).
+  Gold/PostgreSQL), public Telegram channel posts (`t.me/s/<handle>`, optional
+  Telethon MTProto backfill/streaming), and YouTube evidence (metadata, public
+  captions, permission-free transcripts, or audio + transcription).
 - Retrieves evidence with a hybrid semantic/lexical search over the archive,
   with geographic and temporal filtering and evidence-sufficiency
   assessment.
@@ -45,6 +46,7 @@ category, or the word "Egypt" alone are not sufficient. See
 | [docs/TECHNOLOGIES.md](docs/TECHNOLOGIES.md) | PostgreSQL/pgvector, Ollama models, YouTube APIs, yt-dlp/FFmpeg, Cohere, FastAPI |
 | [docs/DATA_FLOW.md](docs/DATA_FLOW.md) | End-to-end data flow from scraping to answers |
 | [docs/YOUTUBE_ON_DEMAND.md](docs/YOUTUBE_ON_DEMAND.md) | On-demand YouTube discovery, query plans, limits, transcript priority |
+| [docs/TELEGRAM.md](docs/TELEGRAM.md) | Public Telegram collection, optional MTProto, API, schema, tests |
 | [docs/DATABASE.md](docs/DATABASE.md) | Schema tables, migrations, connection configuration, loader rules |
 | [docs/SETUP.md](docs/SETUP.md) | Prerequisites, environment setup, and run commands |
 | [docs/PROJECT_EXPLANATION.md](docs/PROJECT_EXPLANATION.md) | Purpose, relevance rules, and answer contract |
@@ -91,10 +93,8 @@ local Ollama; they are not run by default. See
 
 ## Security notes
 
-- `.env` is git-ignored; never commit credentials.
-- The repository has no `.git` metadata, so nothing is committed from this
-  working copy; the GitHub-ready files listed above are prepared for
-  publication.
+- `.env` and Telegram MTProto session files are git-ignored; never commit
+  credentials or `data/telegram_news_session*`.
 - Live paid calls (Cohere transcription) were not enabled; Cohere audio
   transcription stays disabled unless explicitly enabled with a real key and
   approval.
