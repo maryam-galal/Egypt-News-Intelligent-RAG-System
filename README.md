@@ -118,7 +118,7 @@ workspaces:
 | 7 | مركز عمليات يوتيوب | YouTube registry, coverage gaps, and transcript acquisition status |
 | 8 | تليجرام | Public Telegram posts and configured channel counts |
 
-The frontend supports light/dark mode with a visible segmented switch,
+The frontend supports light/dark mode with a compact single-button toggle,
 keyboard-accessible tabs, reduced-motion mode, and responsive layouts from
 desktop down to 320 px.
 

@@ -395,6 +395,8 @@ function applyTheme(theme, persist = true) {
     button.setAttribute("aria-pressed", isLight ? "true" : "false");
     button.setAttribute("aria-label", isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح");
     button.title = isLight ? "التبديل إلى الوضع الداكن" : "التبديل إلى الوضع الفاتح";
+    const icon = button.querySelector(".theme-icon");
+    if (icon) icon.textContent = isLight ? "☾" : "☀";
   }
   if (persist) {
     try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch (_error) { /* storage may be blocked */ }

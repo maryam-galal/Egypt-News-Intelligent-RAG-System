@@ -360,38 +360,29 @@ body {
   color: var(--teal-bright);
 }
 
-/* Theme switch: both modes stay visible, the current one is highlighted. */
+/* Theme toggle: one compact icon button, pressed state tracks light mode. */
 .theme-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 3px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0;
   border-radius: 999px;
   background: var(--surface-soft);
-}
-
-.theme-option {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  color: var(--text-muted);
-  font-size: 0.76rem;
-  font-weight: 800;
   line-height: 1;
-  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
 }
 
-.theme-glyph {
-  font-size: 0.9rem;
+.theme-toggle:hover .theme-icon {
+  transform: rotate(18deg) scale(1.08);
 }
 
-html[data-theme="dark"] .theme-option-dark,
-html[data-theme="light"] .theme-option-light {
-  background: var(--teal);
-  color: var(--on-accent);
-  box-shadow: 0 2px 8px rgba(var(--teal-rgb), 0.28);
+.theme-icon {
+  display: block;
+  font-size: 1rem;
+  line-height: 1;
+  transition: transform 0.2s ease;
 }
 
 /* 2. Split-Screen Hero Command Center */
@@ -1750,8 +1741,10 @@ html[data-theme="light"] .theme-option-light {
     font-size: 0.78rem;
     padding: 6px 10px;
   }
-  .theme-option {
-    padding: 5px 8px;
+  .nav-actions .theme-toggle {
+    width: 36px;
+    height: 36px;
+    padding: 0;
   }
 }
 
@@ -1850,12 +1843,6 @@ html[data-theme="light"] .theme-option-light {
   .mobile-menu-btn {
     padding: 7px 9px;
     font-size: 0.78rem;
-  }
-  .theme-option-text {
-    display: none;
-  }
-  .theme-option {
-    padding: 6px 9px;
   }
   .nav-actions {
     gap: 5px;
@@ -2239,17 +2226,8 @@ html[data-theme="light"] .theme-option-light {
 }
 
 /* ---------------------------------------------------------------------------
-   Theme controls and chat filter layout
+   Chat filter layout
 --------------------------------------------------------------------------- */
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.theme-icon {
-  font-size: 1rem;
-  line-height: 1;
-}
 .rag-filters-bar .gov-select,
 .rag-filters-bar input[type="date"] {
   width: 100%;
