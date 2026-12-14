@@ -87,7 +87,11 @@ def _source_documents_available(cur: psycopg2.extensions.cursor) -> bool:
     return bool(cur.fetchone()[0])
 
 
-def _upsert_source_document(cur: psycopg2.extensions.cursor, article: dict[str, Any]) -> int:
+def _upsert_source_document(
+    cur: psycopg2.extensions.cursor,
+    article: dict[str, Any],
+    source_type: str = "newspaper",
+) -> int:
     """Upsert the shared identity for an article without copying its summary/text."""
     source_name = str(article.get("source_name") or "غير محدد").strip() or "غير محدد"
     source_key = source_name.lower()
@@ -96,12 +100,12 @@ def _upsert_source_document(cur: psycopg2.extensions.cursor, article: dict[str, 
     cur.execute(
         """
         INSERT INTO public.content_sources (source_type, source_key, display_name)
-        VALUES ('newspaper', %s, %s)
+        VALUES (%s, %s, %s)
         ON CONFLICT (source_type, source_key) DO UPDATE SET
             display_name = COALESCE(NULLIF(BTRIM(EXCLUDED.display_name), ''), content_sources.display_name)
         RETURNING id;
         """,
-        (source_key, source_name),
+        (source_type, source_key, source_name),
     )
     content_source_id = cur.fetchone()[0]
 
@@ -119,7 +123,7 @@ def _upsert_source_document(cur: psycopg2.extensions.cursor, article: dict[str, 
             language,
             processing_status
         )
-        VALUES (%s, 'newspaper', %s, %s, %s, %s, %s, %s)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
         ON CONFLICT (source_type, source_item_id) DO UPDATE SET
             content_source_id = CASE WHEN %s THEN EXCLUDED.content_source_id ELSE source_documents.content_source_id END,
             original_url = COALESCE(NULLIF(BTRIM(EXCLUDED.original_url), ''), source_documents.original_url),
@@ -131,6 +135,7 @@ def _upsert_source_document(cur: psycopg2.extensions.cursor, article: dict[str, 
         """,
         (
             content_source_id,
+            source_type,
             canonical_url,
             canonical_url,
             article.get("title") or "",

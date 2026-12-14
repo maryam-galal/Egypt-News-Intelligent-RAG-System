@@ -195,6 +195,10 @@
           <span class="wtab-dot dot-rose" aria-hidden="true"></span>
           7. مركز عمليات يوتيوب
         </button>
+        <button class="wtab" role="tab" aria-selected="false" data-target="tab-telegram">
+          <span class="wtab-dot dot-sky" aria-hidden="true"></span>
+          8. تليجرام (<span id="kpi-telegram">0</span>)
+        </button>
       </div>
 
       <!-- TAB 1: High Impact Radar -->
@@ -262,6 +266,35 @@
             <button class="entbtn fbtn" data-etype="مشروع">مشروعات</button>
             <button class="entbtn fbtn" data-etype="دولة">دول</button>
           </div>
+        </div>
+
+        <div class="bento-box personal-feed-box" style="margin-bottom: 22px;">
+          <div class="personal-feed-head">
+            <div>
+              <h4 class="bento-box-title">نشرة وتنبيهات حسب اهتماماتك</h4>
+              <p class="panel-sub">اختياراتك تُحفظ في هذا المتصفح فقط، وتُستخدم لعرض الأخبار المطابقة.</p>
+            </div>
+            <button id="personal-notifications-toggle" class="btn-outline" type="button">تفعيل تنبيهات المتصفح</button>
+          </div>
+          <div class="personal-feed-filters">
+            <label>المحافظة
+              <select id="personal-gov-filter" class="gov-select"><option value="">كل المحافظات</option></select>
+            </label>
+            <label>القسم
+              <select id="personal-category-filter" class="gov-select">
+                <option value="">كل الأقسام</option><option>سياسة</option><option>اقتصاد</option><option>حوادث</option>
+                <option>رياضة</option><option>صحة</option><option>تعليم</option><option>مجتمع</option><option>تكنولوجيا</option>
+              </select>
+            </label>
+            <label>الفترة
+              <select id="personal-days-filter" class="gov-select">
+                <option value="1">آخر 24 ساعة</option><option value="3">آخر 3 أيام</option><option value="7">آخر 7 أيام</option><option value="30">آخر 30 يومًا</option>
+              </select>
+            </label>
+            <button id="personal-feed-save" class="btn-primary" type="button">حفظ وعرض</button>
+          </div>
+          <div id="personal-feed-status" class="panel-sub" aria-live="polite"></div>
+          <div id="personal-feed-grid" class="cards-grid"></div>
         </div>
 
         <div class="bento-box" style="margin-bottom: 22px;">
@@ -419,8 +452,32 @@
           </div>
         </section>
       </div>
+
+      <!-- TAB 8: Telegram public channels -->
+      <div id="tab-telegram" class="wpanel" role="tabpanel">
+        <div class="panel-toolbar">
+          <div>
+            <h3>تليجرام: منشورات القنوات العامة</h3>
+            <p id="telegram-meta" class="panel-sub">جارٍ تحميل منشورات تليجرام…</p>
+          </div>
+          <div class="filter-bar">
+            <input id="telegram-search" type="search" class="gov-search-input" placeholder="ابحث في منشورات تليجرام…" aria-label="بحث في منشورات تليجرام" />
+            <button id="telegram-refresh" class="btn-outline" type="button">تحديث</button>
+          </div>
+        </div>
+        <div id="telegram-sources-strip" class="telegram-sources-strip"></div>
+        <div id="telegram-grid" class="cards-grid"></div>
+        <div id="telegram-more-wrap" class="more-wrap"></div>
+      </div>
     </div>
   </section>
+
+  <div id="event-timeline-modal" class="event-timeline-modal hidden" role="dialog" aria-modal="true" aria-labelledby="event-timeline-title">
+    <div class="event-timeline-dialog">
+      <button id="event-timeline-close" class="drawer-close" type="button" aria-label="إغلاق">✕</button>
+      <div id="event-timeline-content"></div>
+    </div>
+  </div>
 
   <footer class="footer">
     <div class="container footer-inner">
@@ -482,8 +539,8 @@
       <input id="rag-date-from" type="date" class="gov-select hidden" aria-label="تاريخ البداية" />
       <input id="rag-date-to" type="date" class="gov-select hidden" aria-label="تاريخ النهاية" />
       <select id="rag-source-filter" class="gov-select" aria-label="تحديد مصادر الأدلة">
-        <option value="">المصادر: الصحف ويوتيوب</option>
-        <option value="newspaper">أخبار الصحف فقط</option>
+        <option value="">المصادر: الصحف وتليجرام ويوتيوب</option>
+        <option value="newspaper">الصحف وتليجرام</option>
         <option value="youtube">نصوص يوتيوب فقط</option>
       </select>
     </div>

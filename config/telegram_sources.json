@@ -1,0 +1,129 @@
+{
+  "telegram_channels": [
+    {
+      "source_name": "القاهرة الإخبارية (تليجرام)",
+      "handle": "alqaheranews",
+      "egypt_focus": false
+    },
+    {
+      "source_name": "العربية (تليجرام)",
+      "handle": "AlArabiya",
+      "egypt_focus": false
+    },
+    {
+      "source_name": "الحدث (تليجرام)",
+      "handle": "AlHadath",
+      "egypt_focus": false
+    },
+    {
+      "source_name": "الشرق أخبار (تليجرام)",
+      "handle": "AsharqNews",
+      "egypt_focus": false
+    },
+    {
+      "source_name": "الشرق اقتصاد (تليجرام)",
+      "handle": "AsharqBusiness",
+      "egypt_focus": false
+    },
+    {
+      "source_name": "أخبار مصر (تليجرام)",
+      "handle": "AkhbarMasr",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "اخبار مصر (تليجرام)",
+      "handle": "Egypt_News",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "مصر للأخبار عاجل (تليجرام)",
+      "handle": "kajl_e",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "اليوم السابع (تليجرام)",
+      "handle": "youm7official",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "الصرف اليوم - الجنيه المصري (تليجرام)",
+      "handle": "SarfToday",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "أسعار الحديد والذهب والعملات مصر (تليجرام)",
+      "handle": "Steel_prices_Egypt",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "صدى البلد (تليجرام)",
+      "handle": "ElbaladNews",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "رضا لازورد (اسعار الذهب في مصر) (تليجرام)",
+      "handle": "redalazurde",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "قناه سوق الصاغه 💍( اسعار الذهب في مصر) (تليجرام)",
+      "handle": "GOLOOD4",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "اسعار الذهب اليوم في مصر 🇪🇬🇪🇬 (تليجرام)",
+      "handle": "asaaraldahbfemaser",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "أسعار الذهب والدولار في مصر (تليجرام)",
+      "handle": "EXcurr_EG",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "سعر صرف الدولار فى مصر (تليجرام)",
+      "handle": "Dollarpriceinegypt",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "EGX Professionals | البورصة المصرية (تليجرام)",
+      "handle": "egxprofessionals",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "البورصة المصرية🇪🇬💸 (تليجرام)",
+      "handle": "SOM3AEG",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "الدوري المصري | منتخب مصر (تليجرام)",
+      "handle": "EPL4LEAGUE",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "الدوري المصري الممتاز | دوري ORA (تليجرام)",
+      "handle": "EPLMENEG",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "اخبار النادي الأهلي | Al-Ahly (تليجرام)",
+      "handle": "elahlykora",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "القلعة البيضاء | اخبار الزمالك (تليجرام)",
+      "handle": "WhiteCastle20",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "اخبار الزمالك Zamalek.News (تليجرام)",
+      "handle": "ZamalekDotNews",
+      "egypt_focus": true
+    },
+    {
+      "source_name": "بوابة الأهرام (تليجرام)",
+      "handle": "AlAhramGate",
+      "egypt_focus": true
+    }
+  ]
+}

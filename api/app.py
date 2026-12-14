@@ -845,6 +845,121 @@ def get_all_events(
     return {"count": len(rows), "events": rows}
 
 
+@app.get("/api/events/{event_id}")
+def get_event_timeline(event_id: int) -> dict[str, Any]:
+    """Return one event and the publication timeline of its story cluster."""
+    with _get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT ae.id, ae.article_id, ae.event_title, ae.event_description,
+                   ae.event_type, ae.action, ae.event_status, ae.event_date,
+                   ae.expected_outcome, aa.title AS article_title,
+                   aa.source_name, aa.canonical_url, aa.published_at,
+                   COALESCE((SELECT string_agg(DISTINCT COALESCE(el.governorate, el.city), '، ')
+                             FROM event_locations el WHERE el.event_id = ae.id), '') AS locations_label
+            FROM article_events ae
+            JOIN eligible_gold_articles aa ON aa.id = ae.article_id
+            WHERE ae.id = %s;
+            """,
+            (event_id,),
+        )
+        event = cur.fetchone()
+        if not event:
+            return {"event": None, "timeline": []}
+        event = dict(event)
+        cur.execute(
+            """
+            SELECT cluster_id FROM story_cluster_articles
+            WHERE article_id = %s ORDER BY cluster_id LIMIT 1;
+            """,
+            (event["article_id"],),
+        )
+        cluster = cur.fetchone()
+        if cluster:
+            cur.execute(
+                """
+                SELECT sca.article_id, sca.source_name, sca.title, sca.canonical_url,
+                       sca.published_at, sca.tone, aa.summary_generated,
+                       ae.event_date, ae.event_title
+                FROM story_cluster_articles sca
+                LEFT JOIN analyzed_articles aa ON aa.id = sca.article_id
+                LEFT JOIN article_events ae ON ae.article_id = sca.article_id
+                WHERE sca.cluster_id = %s
+                ORDER BY sca.published_at ASC NULLS LAST;
+                """,
+                (cluster["cluster_id"],),
+            )
+            timeline = [dict(row) for row in cur.fetchall()]
+        else:
+            timeline = [
+                {
+                    "article_id": event["article_id"],
+                    "source_name": event["source_name"],
+                    "title": event["article_title"],
+                    "canonical_url": event["canonical_url"],
+                    "published_at": event["published_at"],
+                    "event_date": event["event_date"],
+                    "event_title": event["event_title"],
+                }
+            ]
+    return {"event": event, "timeline": timeline}
+
+
+@app.get("/api/personalized-feed")
+def get_personalized_feed(
+    governorate: str | None = Query(default=None, max_length=80),
+    category: str | None = Query(default=None, max_length=80),
+    days: int = Query(default=1, ge=1, le=30),
+    limit: int = Query(default=40, ge=1, le=100),
+) -> dict[str, Any]:
+    """A lightweight personalized feed; preferences stay in the browser."""
+    clauses = ["aa.published_at >= NOW() - (%s * INTERVAL '1 day')"]
+    params: list[Any] = [days]
+    if category:
+        clauses.append("aa.category = %s")
+        params.append(category)
+    if governorate:
+        clauses.append("""(
+            EXISTS (SELECT 1 FROM article_events ev JOIN event_locations el ON el.event_id = ev.id
+                    WHERE ev.article_id = aa.id AND (el.governorate = %s OR el.city = %s))
+            OR EXISTS (SELECT 1 FROM article_issues ai WHERE ai.article_id = aa.id AND ai.governorate_name = %s)
+            OR EXISTS (SELECT 1 FROM article_entities ent WHERE ent.article_id = aa.id AND ent.entity_name = %s)
+        )""")
+        params.extend([governorate] * 4)
+    params.append(limit)
+    where_sql = " AND ".join(clauses)
+    with _get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT aa.id, aa.title, aa.source_name, aa.category, aa.summary_generated,
+                   aa.canonical_url, aa.published_at,
+                   COALESCE((SELECT MAX(sc.unique_media_count)
+                             FROM story_cluster_articles sca
+                             JOIN story_clusters sc ON sc.cluster_id = sca.cluster_id
+                             WHERE sca.article_id = aa.id), 1) AS source_coverage,
+                   (ae.event_date IS NOT NULL) AS has_explicit_event_date,
+                   ae.event_date,
+                   CASE WHEN COALESCE((SELECT MAX(sc.unique_media_count)
+                                      FROM story_cluster_articles sca
+                                      JOIN story_clusters sc ON sc.cluster_id = sca.cluster_id
+                                      WHERE sca.article_id = aa.id), 1) > 1
+                        THEN 'تغطية متعددة المصادر' ELSE 'مصدر واحد في الأرشيف' END AS coverage_label
+            FROM eligible_rag_articles aa
+            LEFT JOIN article_events ae ON ae.article_id = aa.id
+            WHERE {where_sql}
+            ORDER BY aa.published_at DESC NULLS LAST, aa.id DESC
+            LIMIT %s;
+            """,
+            params,
+        )
+        rows = [dict(row) for row in cur.fetchall()]
+    return {
+        "count": len(rows),
+        "articles": rows,
+        "filters": {"governorate": governorate, "category": category, "days": days},
+    }
+
+
 @app.get("/api/entities/top")
 def get_top_entities(
     entity_type: str | None = Query(default=None),
@@ -964,6 +1079,111 @@ def get_all_articles(
         )
         rows = [dict(r) for r in cur.fetchall()]
     return {"total": total, "count": len(rows), "articles": rows}
+
+
+# --- Telegram (public channels) -------------------------------------------------
+
+
+@app.get("/api/telegram")
+def get_telegram_news(
+    q: str | None = Query(default=None),
+    limit: int = Query(default=60, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    """Return Telegram posts ingested from public channels, newest first."""
+    clauses = ["sd.source_type = 'telegram'"]
+    params: list[Any] = []
+    if q and q.strip():
+        like_pat = f"%{q.strip()}%"
+        clauses.append("(aa.title ILIKE %s OR aa.summary_generated ILIKE %s)")
+        params.extend([like_pat, like_pat])
+    where_sql = f"WHERE {' AND '.join(clauses)}"
+
+    with _get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            f"""
+            SELECT COUNT(*) AS total
+            FROM analyzed_articles aa
+            JOIN source_documents sd ON sd.id = aa.source_document_id
+            {where_sql};
+            """,
+            params,
+        )
+        total = int((cur.fetchone() or {}).get("total", 0))
+
+        cur.execute(
+            f"""
+            SELECT
+                aa.id,
+                aa.canonical_url,
+                aa.source_name,
+                aa.title,
+                aa.published_at,
+                aa.category,
+                aa.tone,
+                aa.summary_generated,
+                sd.source_item_id AS telegram_post_id
+            FROM analyzed_articles aa
+            JOIN source_documents sd ON sd.id = aa.source_document_id
+            {where_sql}
+            ORDER BY aa.published_at DESC NULLS LAST, aa.id DESC
+            LIMIT %s OFFSET %s;
+            """,
+            params + [limit, offset],
+        )
+        rows = [dict(r) for r in cur.fetchall()]
+    return {"total": total, "count": len(rows), "posts": rows}
+
+
+@app.get("/api/telegram/sources")
+def get_telegram_sources() -> dict[str, Any]:
+    """Return configured Telegram channels plus their ingested post counts."""
+    from src.telegram_collector import load_telegram_sources_config
+
+    config = load_telegram_sources_config()
+    with _get_conn() as conn, conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT cs.display_name AS source_name, COUNT(*) AS count
+            FROM analyzed_articles aa
+            JOIN source_documents sd ON sd.id = aa.source_document_id
+            JOIN content_sources cs ON cs.id = sd.content_source_id
+            WHERE sd.source_type = 'telegram'
+            GROUP BY cs.display_name;
+            """
+        )
+        counts = {str(r["source_name"]): int(r["count"]) for r in cur.fetchall()}
+
+    channels = []
+    for channel in config.get("telegram_channels") or []:
+        name = channel.get("source_name") or ""
+        channels.append(
+            {
+                "source_name": name,
+                "handle": channel.get("handle") or "",
+                "egypt_focus": bool(channel.get("egypt_focus")),
+                "ingested_count": counts.get(name, 0),
+            }
+        )
+    return {"count": len(channels), "channels": channels}
+
+
+@app.post("/api/admin/ingest-telegram")
+def ingest_telegram_now(
+    request: Request,
+    limit_per_source: int = Query(default=2, ge=1, le=25),
+    use_llm_analysis: bool = Query(default=True),
+    sync_rag: bool = Query(default=True),
+) -> dict[str, Any]:
+    """Run one bounded Telegram collection pass on demand."""
+    _verify_admin_token_if_configured(request)
+    from src.telegram_collector import run_telegram_news_pipeline
+
+    return run_telegram_news_pipeline(
+        limit_per_source=limit_per_source,
+        use_llm_analysis=use_llm_analysis,
+        sync_rag=sync_rag,
+    )
 
 
 from fastapi.responses import StreamingResponse

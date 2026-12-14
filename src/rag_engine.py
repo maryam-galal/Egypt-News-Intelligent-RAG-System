@@ -1360,10 +1360,12 @@ def _domain_keyword_sql(
     chunk_ors = " OR ".join(f"{chunk_expr} LIKE %s" for _ in keywords)
     title_ors = " OR ".join(f"{title_expr} LIKE %s" for _ in keywords)
     # YouTube evidence must match in the transcript chunk; a video title is
-    # metadata and cannot make an unrelated transcript on-domain.
+    # metadata and cannot make an unrelated transcript on-domain. Every other
+    # source type is public text (newspaper, Telegram), so its headline may
+    # satisfy the domain constraint.
     clause = (
         "((COALESCE(sd.source_type, 'newspaper') = 'youtube' AND "
-        f"({chunk_ors})) OR (COALESCE(sd.source_type, 'newspaper') = 'newspaper' "
+        f"({chunk_ors})) OR (COALESCE(sd.source_type, 'newspaper') != 'youtube' "
         f"AND ({chunk_ors} OR {title_ors})))"
     )
     # The first branch uses chunk keywords; the second uses chunk keywords and
@@ -3483,6 +3485,24 @@ def _diversify_candidates(
     return selected
 
 
+def _expand_source_types_for_public_text(
+    source_types: tuple[str, ...] | None,
+) -> tuple[str, ...] | None:
+    """Return the stored source types that belong to the requested family.
+
+    Telegram channel posts are public text documents like newspaper articles,
+    not transcript evidence. Callers select the public-text family with
+    ``newspaper``; Telegram documents must travel with it so ingested posts are
+    retrievable without exposing a third public filter to the API.
+    """
+    if source_types is None:
+        return None
+    expanded = set(source_types)
+    if "newspaper" in expanded:
+        expanded.add("telegram")
+    return tuple(sorted(expanded))
+
+
 def _balance_mixed_source_results(
     ranked: list[dict[str, Any]],
     *,
@@ -3552,7 +3572,7 @@ def _merge_dual_source_results(
     detected_source: str | None = None,
     broad_query: bool = False,
 ) -> list[dict[str, Any]]:
-    """Merge independently retrieved newspaper and transcript results."""
+    """Merge independently retrieved public-text and transcript results."""
     combined: list[dict[str, Any]] = []
     best_by_key: dict[tuple[str, str], int] = {}
     for item in [*newspaper_rows, *youtube_rows]:
@@ -4075,8 +4095,9 @@ def hybrid_retrieve(
         p_list: list[Any] = []
         c_list.append("(sd.source_type IS DISTINCT FROM 'youtube' OR (EXISTS (SELECT 1 FROM document_permissions dp WHERE dp.source_document_id=sd.id AND dp.authorization_status='authorized' AND dp.reviewed_by IS NOT NULL AND dp.reviewed_at IS NOT NULL AND dp.revoked_at IS NULL AND (dp.expires_at IS NULL OR dp.expires_at>NOW()) AND (dp.retention_until IS NULL OR dp.retention_until>NOW()) AND dp.allowed_operations @> '[\"retain\"]'::jsonb) OR " + PUBLIC_TRANSCRIPT_ACCESS_SQL + "))")
         if source_types is not None:
+            family_types = _expand_source_types_for_public_text(source_types) or ()
             c_list.append("COALESCE(sd.source_type, 'newspaper') = ANY(%s)")
-            p_list.append(list(source_types))
+            p_list.append(list(family_types))
         if include_gov and detected_gov:
             c_list.append("(COALESCE(sd.source_type, 'newspaper') = 'youtube' OR ac.governorate = %s)")
             p_list.append(detected_gov)

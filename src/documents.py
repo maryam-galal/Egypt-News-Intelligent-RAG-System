@@ -16,6 +16,7 @@ from typing import Any, FrozenSet, Mapping, Protocol
 class SourceType(str, Enum):
     NEWSPAPER = "newspaper"
     YOUTUBE = "youtube"
+    TELEGRAM = "telegram"
 
 
 class ProcessingStatus(str, Enum):
@@ -89,7 +90,8 @@ class SourceDocument:
     """Shared identity and common metadata for one source item.
 
     ``source_id`` is the publisher's canonical article URL for newspapers and
-    the stable video ID for YouTube. Database IDs are assigned separately.
+    Telegram posts and the stable video ID for YouTube. Database IDs are
+    assigned separately.
     """
 
     source_type: SourceType
@@ -247,9 +249,9 @@ class DocumentText:
         *,
         now: datetime | None = None,
     ) -> bool:
-        """Fail closed for YouTube; preserve the existing newspaper path."""
+        """Fail closed for YouTube; public text types need no grant."""
 
-        if document.source_type is SourceType.NEWSPAPER:
+        if document.source_type in (SourceType.NEWSPAPER, SourceType.TELEGRAM):
             if self.kind == "article_text":
                 return operation in {
                     PermissionOperation.ANALYZE,
@@ -383,8 +385,8 @@ def to_legacy_article_input(
     write, transcript operation, or YouTube API request.
     """
 
-    if document.source_type is SourceType.NEWSPAPER and text.kind != "article_text":
-        raise ValueError("The existing newspaper analyzer requires article_text, not a summary")
+    if document.source_type in (SourceType.NEWSPAPER, SourceType.TELEGRAM) and text.kind != "article_text":
+        raise ValueError("The public-text analyzer requires article_text, not a summary")
     text.require_permission(document, PermissionOperation.ANALYZE, grant, now=now)
     if text.kind not in {"article_text", "transcript"}:
         raise ValueError("The analyzer requires source article text or an authorized transcript, not a summary")

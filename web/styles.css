@@ -885,6 +885,116 @@ body {
 .badge-tone { background: rgba(var(--sky-rgb), 0.16); color: var(--sky); border: 1px solid rgba(var(--sky-rgb), 0.25); }
 .badge-tone-sensational { background: rgba(var(--sensational-rgb), 0.18); color: var(--tone-sensational); border: 1px solid rgba(var(--sensational-rgb), 0.3); }
 .badge-tone-opinion { background: rgba(var(--opinion-rgb), 0.18); color: var(--tone-opinion); border: 1px solid rgba(var(--opinion-rgb), 0.3); }
+.badge-sky { background: rgba(var(--sky-rgb), 0.18); color: var(--sky); }
+
+/* Telegram public-channel workspace */
+.telegram-sources-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 18px;
+}
+
+.telegram-source-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.telegram-source-chip strong {
+  color: var(--teal-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.telegram-card h3 {
+  direction: rtl;
+  line-height: 1.6;
+}
+
+/* Personalized feed + event timeline */
+.personal-feed-head,
+.personal-feed-filters {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.personal-feed-filters { justify-content: flex-start; margin: 16px 0 10px; }
+.personal-feed-filters label { display: grid; gap: 6px; color: var(--text-muted); font-size: 12px; }
+.personal-feed-filters .gov-select { min-width: 150px; }
+.personal-feed-card { cursor: pointer; }
+.evidence-signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  background: rgba(var(--teal-rgb), 0.12);
+  color: var(--teal-bright);
+}
+.evidence-signal.single { background: rgba(var(--amber-rgb), 0.12); color: var(--amber); }
+
+.event-timeline-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(6px);
+}
+.event-timeline-modal.hidden { display: none; }
+.event-timeline-dialog {
+  position: relative;
+  width: min(850px, 100%);
+  max-height: min(88vh, 900px);
+  overflow: auto;
+  padding: 26px;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--bg-card);
+  box-shadow: 0 24px 64px var(--shadow-strong);
+}
+.event-timeline-dialog > .drawer-close { position: sticky; top: 0; float: left; z-index: 2; }
+.timeline-list { position: relative; display: grid; gap: 12px; margin: 20px 0; padding-inline-start: 22px; }
+.timeline-list::before {
+  content: "";
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 6px;
+  width: 2px;
+  background: var(--border);
+}
+.timeline-entry {
+  position: relative;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.timeline-entry::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -20px;
+  top: 18px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--teal-bright);
+}
+.timeline-entry p { margin: 6px 0; color: var(--text-muted); line-height: 1.7; }
+.timeline-entry a { color: var(--teal-bright); font-size: 12px; }
+.timeline-dates { display: flex; flex-wrap: wrap; gap: 10px; color: var(--text-muted); font-size: 12px; }
 
 .alert-card h3 {
   font-size: 1rem;

@@ -9,6 +9,8 @@ Phase 1 of an Egypt-focused news RAG system. It combines:
 
 - A PostgreSQL "Gold" archive of Egyptian newspaper articles
   (analyzed, with embeddings).
+- Public Telegram channel posts, analyzed with the same Gold pipeline and
+  indexed for retrieval.
 - YouTube evidence: public captions, permission-free transcripts, or
   audio-derived transcripts.
 - A chatbot (Arabic) that answers questions by retrieving and assessing
@@ -34,7 +36,7 @@ The system must **not** treat evidence as Egypt-relevant merely because:
 - it falls in an "Egypt"-related category, or
 - it contains the word "Egypt"/"مصر".
 
-This governs collection, analysis, eligibility, YouTube selection,
+This governs collection, analysis, eligibility, YouTube discovery,
 retrieval, and answers.
 
 ## Retrieval requirements

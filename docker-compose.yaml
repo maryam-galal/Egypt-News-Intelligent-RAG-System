@@ -22,6 +22,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    env_file:
+      - .env
     environment:
       - TZ=Africa/Cairo
       - AIRFLOW__CORE__EXECUTOR=LocalExecutor
@@ -31,8 +33,9 @@ services:
       - AIRFLOW__CORE__LOAD_EXAMPLES=False
       - AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=False
       - EGYPT_NEWS_BASE_DIR=/opt/airflow/project
-      - EGYPT_NEWS_DB_HOST=host.docker.internal
+      - GOLD_DB_HOST=host.docker.internal
       - OLLAMA_HOST=http://host.docker.internal:11434
+      - LLM_BASE_URL=http://host.docker.internal:11434/v1/chat/completions
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
@@ -55,16 +58,20 @@ services:
       dockerfile: Dockerfile.api
     image: egypt-news-api:local
     container_name: egypt_news_api
+    env_file:
+      - .env
     environment:
       - TZ=Africa/Cairo
       - EGYPT_NEWS_BASE_DIR=/app
-      - EGYPT_NEWS_DB_HOST=host.docker.internal
+      - GOLD_DB_HOST=host.docker.internal
       - OLLAMA_HOST=http://host.docker.internal:11434
+      - LLM_BASE_URL=http://host.docker.internal:11434/v1/chat/completions
     extra_hosts:
       - "host.docker.internal:host-gateway"
     volumes:
       - ./data:/app/data
-      - ./.env:/app/.env:ro
+      - ./config:/app/config
+      - ./web:/app/web
     ports:
       - "8000:8000"
     restart: unless-stopped
