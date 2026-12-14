@@ -9,7 +9,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15%2B-4169E1?logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama%20%7C%20Qwen-FF6B35)](https://ollama.com/)
 [![Tests](https://img.shields.io/badge/tests-697%20passed%20%7C%2016%20skipped-2ea043)](#testing)
-[![Status](https://img.shields.io/badge/status-phase%201-blueviolet)](#project-status)
+![Status](https://img.shields.io/badge/status-phase%201-blueviolet)
 
 [Overview](#overview) · [Features](#features) · [Architecture](#architecture) · [Quick start](#quick-start) · [API](#api-reference) · [Testing](#testing) · [Documentation](#documentation)
 
